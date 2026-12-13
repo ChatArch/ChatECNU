@@ -15,6 +15,7 @@ from urllib.parse import urljoin, urlparse
 import requests
 
 from chatnet.portal import (
+    BROWSER_HEADERS,
     BrowserPortalClient,
     clean_text,
     curl_string,
@@ -131,16 +132,33 @@ class PortalClient(BrowserPortalClient):
         *,
         token_store: Any | None = None,
         token_profile: str | None = None,
+        expected_username: str | None = None,
     ) -> None:
         self._token_store = token_store
         self._token_profile = portal_session_profile(token_profile)
-        super().__init__(base_url=base_url, state_file=state_file, cookie_header=None, timeout=timeout)
-        if self._token_store is not None:
-            self.state = load_portal_session_state(env_profile=self._token_profile, token_store=self._token_store)
-            self.session.cookies.clear()
-            state_cookies = self.state.get("cookies") or {}
-            if isinstance(state_cookies, dict) and state_cookies:
-                requests.utils.add_dict_to_cookiejar(self.session.cookies, state_cookies)
+        if token_store is None:
+            super().__init__(base_url=base_url, state_file=state_file, cookie_header=cookie_header, timeout=timeout)
+            return
+
+        # ChatNet's legacy initializer reads a flat JSON file. Only ChatEnv
+        # should open and decode its token record.
+        self.base_url = base_url.rstrip("/")
+        self.state_file = state_file
+        self.timeout = timeout
+        self.session = requests.Session()
+        self.session.headers.update(BROWSER_HEADERS)
+        self.state = load_portal_session_state(env_profile=self._token_profile, token_store=token_store)
+        # A profile can be edited or the active account switched. Never send
+        # its old cookies to a different endpoint or on behalf of another user.
+        saved_url = self.state.get("base_url")
+        saved_user = self.state.get("username")
+        if (saved_url and str(saved_url).rstrip("/") != self.base_url) or (
+            expected_username and saved_user and saved_user != expected_username
+        ):
+            self.state = {}
+        state_cookies = self.state.get("cookies")
+        if isinstance(state_cookies, dict):
+            requests.utils.add_dict_to_cookiejar(self.session.cookies, state_cookies)
         if cookie_header:
             requests.utils.add_dict_to_cookiejar(self.session.cookies, parse_cookie_header(cookie_header))
 
@@ -171,10 +189,14 @@ class PortalClient(BrowserPortalClient):
             "token_summary": status.get("summary") or {},
         }
 
+    def _login_required(self) -> RuntimeError:
+        profile = "" if self._token_profile == "default" else f" -e {self._token_profile}"
+        return RuntimeError(f"门户会话不可用，请先运行 `chatecnu{profile} home login`。")
+
     def _authenticated_response(self, resp: requests.Response) -> requests.Response:
+        if resp.status_code == 401 or urlparse(resp.url).path.rstrip("/") == LOGIN_PATH:
+            raise self._login_required()
         resp.raise_for_status()
-        if urlparse(resp.url).path == LOGIN_PATH:
-            raise RuntimeError("Not authenticated: request was redirected to the login page.")
         return resp
 
     def reset_login_session(self) -> None:
@@ -359,7 +381,14 @@ class PortalClient(BrowserPortalClient):
         return self._post_csrf_action(VISITOR_LIST_PATH, f"{VISITOR_LOCK_PATH}?id={visitor_id}", dry_run)
 
     def fetch_page(self, path: str) -> requests.Response:
-        return self._authenticated_response(self.get(path))
+        if self._token_store is None:
+            return self._authenticated_response(self.get(path))
+        if not self.session.cookies:
+            raise self._login_required()
+        # ChatNet.get() persists even a redirect to /login. Keep page reads
+        # in memory and leave the selected ChatEnv session untouched.
+        response = self.session.get(self._url(path), timeout=self.timeout, allow_redirects=True)
+        return self._authenticated_response(response)
 
     def fetch_csrf(self, path: str) -> tuple[str, str, str]:
         resp = self.fetch_page(path)
@@ -432,7 +461,12 @@ class PortalClient(BrowserPortalClient):
         csrf_param, csrf_token, html = self.fetch_csrf(path)
         if start_time or end_time:
             data = {csrf_param: csrf_token, start_field: start_time or "", end_field: end_time or ""}
-            html = self._authenticated_response(self.post(path, data=data, headers={"Referer": self._url(path)})).text
+            headers = {"Referer": self._url(path)}
+            if self._token_store is None:
+                response = self.post(path, data=data, headers=headers)
+            else:
+                response = self.session.post(self._url(path), data=data, headers=headers, timeout=self.timeout)
+            html = self._authenticated_response(response).text
         table = first_multirow_table(parse_tables(html))
         rows = table_to_dicts(table) if table else []
         return {"count": len(rows[:limit] if limit is not None else rows), "rows": rows[:limit] if limit is not None else rows, "summary": extract_summary_text(html)}

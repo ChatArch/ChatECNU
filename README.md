@@ -53,11 +53,11 @@ ecnu
 ├── --tree-brief  # Print the registered CLI tree without parameter signatures and exit.
 ├── --env ENV-PROFILE  # ChatEnv 配置名。
 ├── home  # ECNU 门户。
-│   ├── info [--json]  # 门户首页摘要。
-│   ├── login [--username USERNAME] [--password PASSWORD] [--sms-code SMS-CODE] [--json] [--interactive]  # 登录门户。
-│   ├── logout [--json]  # 退出门户会话。
-│   ├── status [--json]  # 门户会话状态。
-│   └── user [--json]  # 门户用户信息。
+│   ├── info [--env ENV-PROFILE] [--json]  # 门户首页摘要。
+│   ├── login [--env ENV-PROFILE] [--username USERNAME] [--password PASSWORD] [--sms-code SMS-CODE] [--json] [--interactive]  # 登录门户。
+│   ├── logout [--env ENV-PROFILE] [--json]  # 退出门户会话。
+│   ├── status [--env ENV-PROFILE] [--json]  # 门户会话状态。
+│   └── user [--env ENV-PROFILE] [--json]  # 门户用户信息。
 ├── net  # 校园网联网。
 │   ├── check [--auth-client AUTH-CLIENT-PATH] [--setting-file SETTING-FILE] [--json]  # 检查在线状态。
 │   ├── ensure-login [--install-service] [--uninstall-service] [--service-status] [--interval INTERVAL] [--probe-url PROBE-URL] [--dry-run] [--auth-client AUTH-CLIENT-PATH] [--setting-file SETTING-FILE] [--username USERNAME] [--password PASSWORD] [--allow-argv-password] [--json] [--interactive]  # 离线时登录。
@@ -73,19 +73,25 @@ ecnu
     └── update [--id VISITOR-ID] [--remark REMARK] [--password PASSWORD] [--dry-run] [--json] [--interactive]  # 更新访客备注和密码。
 ```
 
-门户命令统一放在 `home` 下：
+### 门户登录与查询
+
+默认读取 ChatEnv 的 `~/.chatarch/envs/ECNU/.env`。已配置账号后，运行 `ecnu home login` 登录，再用 `ecnu home info` 核对姓名。
+
+如需使用已有的命名配置 `campus`，每条命令都指定同一配置。选择只对本次命令生效。
 
 ```bash
-ecnu home login -i
-ecnu home info
-ecnu home status
-ecnu home user
-ecnu home logout
+ecnu home login -e campus
+ecnu home info -e campus
+ecnu home status --env campus
+ecnu home user --profile campus
+ecnu home logout -e campus
 ```
 
-门户会话默认写入 ChatEnv runtime token-store：`~/.chatarch/tokens/ECNU/<profile>.json`；`ecnu home status --json` 只回读安全摘要，不输出原始 Cookie/CSRF。`chatenv token refresh ECNU <profile>` 可从同名 stable env profile 发起非交互 OCR 自动登录并由 ChatEnv 写入 runtime token-store；遇到短信验证码或验证码候选失败时会安全失败。
+`chatecnu -e campus home login` 与 `chatecnu home login -e campus` 等效。命名配置缺少凭据时，不会借用活动配置或进程环境的账号密码。
 
-校园网联网统一放在 `net` 下：
+`home status` 只显示本机会话摘要。用 `home info` 或 `home user` 向门户验证会话，这两项查询不会写入 `~/.chatarch/tokens/ECNU/<profile>.json`。会话缺失或失效时，请用同一配置重新登录。登录需要写入会话。
+
+### 校园网联网
 
 ```bash
 ecnu net check --json

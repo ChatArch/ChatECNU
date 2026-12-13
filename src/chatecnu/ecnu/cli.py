@@ -9,8 +9,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 import click
-from chatenv import TokenStore
-from chatenv.fields import BaseEnvConfig
+from chatenv import EnvStore, TokenStore
 from chatenv.paths import get_paths
 from chatstyle import (
     CommandField,
@@ -126,18 +125,62 @@ def cli(
 ) -> None:
     """ECNU 门户工具。"""
 
-    load_chatenv(env_profile=env_profile, env_file=env_file)
-    token_profile = portal_session_profile(env_profile)
     ctx.obj = {
-        "base_url": base_url or ECNUConfig.ECNU_BASE_URL.value or BASE_URL,
+        "base_url": base_url,
         "state_file": Path(state_file).expanduser() if state_file else None,
         "use_token_store": state_file is None,
-        "token_profile": token_profile,
         "cookie": cookie,
         "timeout": timeout,
         "env_profile": env_profile,
         "env_file": env_file,
     }
+
+    # A home command may select its own profile. Defer all reads until
+    # Click has parsed that option, so the active profile is never overlaid.
+    if ctx.invoked_subcommand != "home":
+        configure_ecnu(ctx)
+
+
+def configure_ecnu(ctx: click.Context, profile: str | None = None) -> None:
+    config = ctx.find_root().obj
+    selected = config["env_profile"]
+    if profile is not None:
+        if selected is not None and selected != profile:
+            raise click.UsageError("根命令和子命令的 --env 配置名不一致。")
+        selected = profile
+    if selected is not None and config["env_file"]:
+        raise click.UsageError("--env 和 --env-file 不能同时使用。")
+    # The default token is reserved for the active .env. A separate
+    # default.env must never overwrite or read that account's session.
+    if selected is not None:
+        selected = selected.removesuffix(".env")
+    try:
+        token_profile = portal_session_profile(selected)
+        if (selected == "default" and config["use_token_store"]
+                and ctx.find_root().invoked_subcommand in {"home", "visitor", "debug"}
+                and EnvStore(get_paths().envs_dir).profile_path(ECNUConfig, selected).exists()):
+            raise click.UsageError("default 是活动会话名。访问活动配置请省略 -e，独立配置请换用其他名称。")
+        load_chatenv(env_profile=selected, env_file=config["env_file"])
+    except ValueError as exc:
+        raise click.BadParameter(str(exc), param_hint="--env") from exc
+    except OSError as exc:
+        raise click.ClickException(str(exc)) from exc
+    config.update(
+        env_profile=selected,
+        token_profile=token_profile,
+        base_url=config["base_url"] or ECNUConfig.ECNU_BASE_URL.value or BASE_URL,
+    )
+
+
+def select_home_profile(ctx: click.Context, param: click.Parameter, value: str | None) -> None:
+    if not ctx.resilient_parsing:
+        configure_ecnu(ctx, value)
+
+
+home_profile_option = click.option(
+    "-e", "--env", "--profile", "env_profile", expose_value=False,
+    callback=select_home_profile, help="ChatEnv 配置名，默认使用 ECNU/.env。",
+)
 
 
 @cli.group(name="home")
@@ -155,6 +198,7 @@ def selftest() -> None:
 
 
 @home_group.command(name="login-init", hidden=True)
+@home_profile_option
 @click.option(
     "--captcha-path",
     default=None,
@@ -170,6 +214,7 @@ def login_init(ctx: click.Context, captcha_path: str | None) -> None:
 
 
 @home_group.command(name="login")
+@home_profile_option
 @click.option("--username", default=None, help="ECNU 用户名，或设置 ECNU_USERNAME。")
 @click.option("--password", default=None, help="ECNU 密码，或设置 ECNU_PASSWORD。")
 @click.option("--captcha", default=None, hidden=True, help="Captcha text from login-init image.")
@@ -222,6 +267,7 @@ def login(
 
 
 @home_group.command(name="login-auto", hidden=True)
+@home_profile_option
 @click.option("--username", default=None, help="ECNU 用户名，或设置 ECNU_USERNAME。")
 @click.option("--password", default=None, help="ECNU 密码，或设置 ECNU_PASSWORD。")
 @click.option("--sms-code", default=None, help="服务端要求的短信码。")
@@ -266,6 +312,7 @@ def login_auto(
 
 
 @home_group.command(name="status")
+@home_profile_option
 @click.option("--json", "json_output", is_flag=True, help="输出 JSON。")
 @click.pass_context
 def status(ctx: click.Context, json_output: bool) -> None:
@@ -275,6 +322,7 @@ def status(ctx: click.Context, json_output: bool) -> None:
 
 
 @home_group.command(name="session-info", hidden=True)
+@home_profile_option
 @click.option("--json", "json_output", is_flag=True, hidden=True, help="输出 JSON。")
 @click.pass_context
 def session_info(ctx: click.Context, json_output: bool) -> None:
@@ -292,6 +340,7 @@ def cookie_header(ctx: click.Context) -> None:
 
 
 @home_group.command(name="logout")
+@home_profile_option
 @click.option("--json", "json_output", is_flag=True, help="输出 JSON。")
 @click.pass_context
 def logout(ctx: click.Context, json_output: bool) -> None:
@@ -306,6 +355,7 @@ def logout(ctx: click.Context, json_output: bool) -> None:
 
 
 @home_group.command(name="info")
+@home_profile_option
 @click.option("--json", "json_output", is_flag=True, help="输出 JSON。")
 @click.pass_context
 def home_info(ctx: click.Context, json_output: bool) -> None:
@@ -315,6 +365,7 @@ def home_info(ctx: click.Context, json_output: bool) -> None:
 
 
 @home_group.command(name="user")
+@home_profile_option
 @click.option("--json", "json_output", is_flag=True, help="输出 JSON。")
 @click.pass_context
 def user_info(ctx: click.Context, json_output: bool) -> None:
@@ -941,10 +992,9 @@ def network_auth_prefers_loaded_chatenv(ctx: click.Context) -> bool:
 
 def resolve_ecnu_config_value(env_key: str, field: Any, *, prefer_loaded_chatenv: bool = False) -> str | None:
     loaded_value = field.value or field.default
-    process_value = os.environ.get(env_key)
     if prefer_loaded_chatenv:
-        return loaded_value or process_value
-    return process_value or loaded_value
+        return loaded_value
+    return os.environ.get(env_key) or loaded_value
 
 
 def emit_network_auth_result(
@@ -1011,6 +1061,7 @@ def make_client(ctx: click.Context) -> Any:
         timeout=config["timeout"],
         token_store=token_store,
         token_profile=token_profile,
+        expected_username=ECNUConfig.ECNU_USERNAME.value,
     )
 
 
@@ -1051,10 +1102,25 @@ def redact_sensitive(value: Any) -> Any:
 
 
 def emit_login_result(result: dict[str, Any], *, json_output: bool) -> None:
+    # Keep challenge text and raw server payloads out of both CLI formats.
+    if "attempts" in result:
+        attempts = result["attempts"]
+        summary = {
+            "success": bool(result.get("success")),
+            "requires_sms": bool(result.get("requires_sms")),
+            "aborted": bool(result.get("aborted")),
+            "rounds": len(attempts),
+            "captcha_attempts": sum(len(item.get("attempts") or []) for item in attempts),
+        }
+    else:
+        summary = {
+            "success": bool((result.get("submit_login") or {}).get("success")),
+            "requires_sms": bool((result.get("validate_user") or {}).get("inputSms") and not result.get("validate_sms")),
+        }
     if json_output:
-        echo_json(result)
-        return
-    click.echo(format_login_summary(result))
+        echo_json(summary)
+    else:
+        click.echo(format_login_summary(summary))
 
 
 def emit_status_result(result: dict[str, Any], *, json_output: bool) -> None:
@@ -1119,57 +1185,15 @@ def emit_default_visitor_result(result: dict[str, Any], *, json_output: bool) ->
     click.echo(format_default_visitor_summary(result))
 
 
-def format_login_summary(result: dict[str, Any]) -> str:
-    if "attempts" in result:
-        return format_auto_login_summary(result)
-    return format_manual_login_summary(result)
-
-
-def format_auto_login_summary(result: dict[str, Any]) -> str:
-    attempts = result.get("attempts") or []
-    round_count = len(attempts)
-    candidate_count = sum(len(item.get("attempts") or []) for item in attempts)
-    if result.get("success"):
-        final_candidate = ""
-        if attempts:
-            last_round = attempts[-1].get("attempts") or []
-            if last_round:
-                final_candidate = last_round[-1].get("candidate") or ""
-        lines = [
-            "Login succeeded.",
-            f"Rounds tried: {round_count}",
-            f"Captcha attempts: {candidate_count}",
-        ]
-        if final_candidate:
-            lines.append(f"Accepted captcha candidate: {final_candidate}")
-        return "\n".join(lines)
-    message = result.get("message") or "Login failed."
-    lines = [
-        "Login failed.",
-        message,
-        f"Rounds tried: {round_count}",
-        f"Captcha attempts: {candidate_count}",
-    ]
-    if result.get("aborted"):
+def format_login_summary(summary: dict[str, Any]) -> str:
+    lines = ["Login succeeded." if summary["success"] else "Login failed."]
+    if summary["requires_sms"]:
+        lines.append("SMS verification is required; rerun login with --sms-code.")
+    if "rounds" in summary:
+        lines.append(f"Rounds tried: {summary['rounds']}")
+        lines.append(f"Captcha attempts: {summary['captcha_attempts']}")
+    if summary.get("aborted"):
         lines.append("Stopped early because the server returned a non-retryable response.")
-    return "\n".join(lines)
-
-
-def format_manual_login_summary(result: dict[str, Any]) -> str:
-    validated = result.get("validate_user") or {}
-    submit = result.get("submit_login") or {}
-    sms = result.get("validate_sms") or {}
-    if submit.get("success"):
-        return "Login succeeded."
-    lines = ["Login failed."]
-    if result.get("message"):
-        lines.append(result["message"])
-    elif sms and not sms.get("success"):
-        lines.append(str(sms.get("message") or "SMS verification failed."))
-    elif validated and not validated.get("success"):
-        lines.append(str(validated.get("message") or "Username, password, or captcha was rejected."))
-    elif submit.get("error"):
-        lines.append(str(submit["error"]))
     return "\n".join(lines)
 
 
@@ -1384,17 +1408,18 @@ def find_visitor_row(rows: list[dict[str, Any]], account: str) -> dict[str, Any]
 
 
 def load_chatenv(env_profile: str | None = None, env_file: str | None = None) -> None:
-    envs_dir = get_paths().envs_dir
-    if env_profile:
-        BaseEnvConfig.load_all_with_override(
-            envs_dir,
-            ECNUConfig.get_profile_env_file(envs_dir, env_profile),
-        )
-        return
+    store = EnvStore(get_paths().envs_dir)
     if env_file:
-        BaseEnvConfig.load_all_with_override(envs_dir, Path(env_file).expanduser())
+        ECNUConfig.load_from_profile(store.load_path(Path(env_file).expanduser(), interpolate=False))
         return
-    BaseEnvConfig.load_all(envs_dir)
+    try:
+        store.load_config(ECNUConfig, profile=env_profile)
+    except FileNotFoundError:
+        if env_profile is None:
+            raise
+        # A named token can outlive its env file. net install can also create
+        # the file. Clear every field, including values from an earlier call.
+        ECNUConfig.load_from_profile({})
 
 
 def default_state_file() -> Path:

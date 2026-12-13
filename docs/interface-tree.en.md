@@ -21,6 +21,7 @@ chatecnu
 | `chatstyle.add_tree_option()` | `ecnu --tree` / `ecnu --tree-brief` |
 | `PortalClient.login_init()` | `ecnu home login-init` (hidden) |
 | `PortalClient.login()` / `login_auto()` | `ecnu home login` |
+| `PortalClient.session_storage_status()` | `ecnu home status` |
 | `PortalClient.logout()` | `ecnu home logout` |
 | `PortalClient.home_summary()` | `ecnu home info` |
 | `PortalClient.user_info()` | `ecnu home user` |

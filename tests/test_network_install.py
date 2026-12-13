@@ -315,3 +315,11 @@ def test_profile_save_io_failure_restores_original_bytes(linux_home, monkeypatch
     with pytest.raises(OSError, match='fixture write failure'):
         linux_home.install_network_auth()
     assert target.read_bytes() == original
+
+
+def test_installer_does_not_expand_process_variables_in_named_profile(linux_home, monkeypatch):
+    store = EnvStore(get_paths().envs_dir)
+    monkeypatch.setenv('ECNU_PASSWORD', 'from-process')
+    path = store.save_profile(ECNUConfig, 'campus', {'ECNU_PASSWORD': '${ECNU_PASSWORD}'})
+    linux_home.install_network_auth(env_profile='campus')
+    assert store.load_path(path, interpolate=False)['ECNU_PASSWORD'] == '${ECNU_PASSWORD}'

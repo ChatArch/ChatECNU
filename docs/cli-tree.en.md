@@ -14,11 +14,11 @@ ecnu
 ├── --tree-brief  # Print the registered CLI tree without parameter signatures and exit.
 ├── --env ENV-PROFILE  # ChatEnv 配置名。
 ├── home  # ECNU 门户。
-│   ├── info [--json]  # 门户首页摘要。
-│   ├── login [--username USERNAME] [--password PASSWORD] [--sms-code SMS-CODE] [--json] [--interactive]  # 登录门户。
-│   ├── logout [--json]  # 退出门户会话。
-│   ├── status [--json]  # 门户会话状态。
-│   └── user [--json]  # 门户用户信息。
+│   ├── info [--env ENV-PROFILE] [--json]  # 门户首页摘要。
+│   ├── login [--env ENV-PROFILE] [--username USERNAME] [--password PASSWORD] [--sms-code SMS-CODE] [--json] [--interactive]  # 登录门户。
+│   ├── logout [--env ENV-PROFILE] [--json]  # 退出门户会话。
+│   ├── status [--env ENV-PROFILE] [--json]  # 门户会话状态。
+│   └── user [--env ENV-PROFILE] [--json]  # 门户用户信息。
 ├── net  # 校园网联网。
 │   ├── check [--auth-client AUTH-CLIENT-PATH] [--setting-file SETTING-FILE] [--json]  # 检查在线状态。
 │   ├── ensure-login [--install-service] [--uninstall-service] [--service-status] [--interval INTERVAL] [--probe-url PROBE-URL] [--dry-run] [--auth-client AUTH-CLIENT-PATH] [--setting-file SETTING-FILE] [--username USERNAME] [--password PASSWORD] [--allow-argv-password] [--json] [--interactive]  # 离线时登录。
@@ -40,7 +40,7 @@ Hidden `debug`, `selftest`, `home login-init/login-auto/session-info`, and `visi
 
 ## home {#home}
 
-See the `home` subtree in the `ecnu --tree` output above.
+`ecnu home login -e campus` and `ecnu -e campus home login` are equivalent. Each visible `home` subcommand accepts `-e`, `--env`, and `--profile`. Omit the option to use ChatEnv’s `ECNU/.env`.
 
 ## net {#net}
 

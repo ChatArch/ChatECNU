@@ -196,7 +196,7 @@ def install_network_auth(
     actions: list[dict[str, str]] = []
     auth_client, source = _plan_resource(paths.auth_client, paths.legacy_auth_client, 'binary', force, backup_dir, actions)
     setting_file, _ = _plan_resource(paths.setting_file, paths.legacy_setting_file, 'config', force, backup_dir, actions)
-    values = store.load_profile(ECNUConfig, env_profile) if env_profile is not None else store.load_active(ECNUConfig)
+    values = store.load_path(env_file, interpolate=env_profile is None)
     updates = {'ECNU_AUTH_CLIENT': str(auth_client), 'ECNU_AUTH_SETTING_FILE': str(setting_file)}
     env_changed = any(values.get(key) != value for key, value in updates.items())
     actions.append({'action': 'update-env' if env_changed else 'preserve', 'path': str(env_file)})
@@ -245,7 +245,7 @@ def install_network_auth(
                     store.save_profile(ECNUConfig, env_profile, values)
                 else:
                     store.save_active(ECNUConfig, values)
-                readback = store.load_profile(ECNUConfig, env_profile) if env_profile is not None else store.load_active(ECNUConfig)
+                readback = store.load_path(env_file, interpolate=env_profile is None)
                 if readback != values:
                     raise NetworkInstallError('ChatEnv profile readback failed (values not printed).')
             except Exception:

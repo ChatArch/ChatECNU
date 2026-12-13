@@ -84,3 +84,15 @@ def test_cli_invalid_ac_id_rejected_before_any_write(tmp_path, monkeypatch):
     result = CliRunner().invoke(main, ['net', 'install', '--ac-id', '0'])
     assert result.exit_code != 0
     assert list(tmp_path.iterdir()) == []
+
+
+def test_cli_creates_missing_named_profile_without_copying_credentials(tmp_path, monkeypatch):
+    isolate(tmp_path, monkeypatch)
+    store = EnvStore(get_paths().envs_dir)
+    active = store.save_active(ECNUConfig, {'ECNU_PASSWORD': 'active-fixture'})
+    previous = active.read_bytes()
+    monkeypatch.setenv('ECNU_PASSWORD', 'process-fixture')
+    result = CliRunner().invoke(main, ['-e', 'new', 'net', 'install', '--json'])
+    assert result.exit_code == 0, result.output
+    assert set(store.load_profile(ECNUConfig, 'new')) == {'ECNU_AUTH_CLIENT', 'ECNU_AUTH_SETTING_FILE'}
+    assert active.read_bytes() == previous

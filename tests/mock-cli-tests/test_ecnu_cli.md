@@ -55,3 +55,36 @@
 
 - Running `ecnu --env-file <file> home login --rounds 1 --topk 1 -I` succeeds without passing `--username` or `--password`.
 - The fake client receives credentials loaded from the env file and routes them through auto-login.
+
+## Case 5: reading the portal on a read-only ChatEnv token store
+
+- Run the real client against a fake HTTP transport with writes to ChatEnv denied.
+- A missing, malformed or expired session gives a portal login hint for the selected profile. No token is created or overwritten.
+- A valid session supplies its cookies to the request. Changes to response cookies stay in memory during a page lookup.
+- Explicit session changes still surface storage failures. An explicit legacy state file stays independent of ChatEnv.
+
+## Case 6: an incomplete named ECNU profile stays isolated
+
+- Provide active and process credentials. Select a named profile containing only a username, or a session with no matching env file.
+- Both portal and network login must require the missing password. A read-only lookup may still use the named token.
+
+## Case 7: select the same ChatEnv profile before or after a portal command
+
+- Configure distinct fake credentials and portal URLs in the active `ECNU/.env` and named `ECNU/campus.env` files.
+- With no profile option, `ecnu home login -I` uses the active configuration and the default session.
+- `ecnu -e campus home login -I` and `chatecnu home login -e campus -I` select the same credentials, URL, and named session. The active file and default session stay unchanged.
+- `home login`, `info`, `status`, `user`, and `logout` accept `-e`, `--env`, or `--profile` after the command. Local status reports the selected session even when the token is absent.
+- Conflicting root and command profile names produce a usage error before any network request or session write.
+
+## Case 8: portal login reports only the outcome
+
+- Return a fake login result containing CAPTCHA candidates, attempt details, and raw server data. Cover success, a request for SMS verification, and failure.
+- Neither the human-readable result nor `home login --json` includes CAPTCHA text, raw responses, or credentials.
+- The JSON summary reports `success` and `requires_sms`. For automatic attempts it also reports `aborted`, `rounds`, and `captcha_attempts`.
+
+## Case 9: profile and token boundaries
+
+- Do not send a saved session to a changed portal URL or reuse it after a profile changes accounts. A read-only request must leave the old record intact.
+- Filtered log lookups use a read-only POST. A login redirect or HTTP 401 gives the same login hint as a missing session.
+- Named profiles retain literal values through network tool installation and token refresh. No process variables are substituted.
+- A separate `default.env` cannot take over the active token. The optional `.env` suffix on a profile name selects the same token.

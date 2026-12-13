@@ -29,7 +29,7 @@ def test_tree_option_renders_visible_registered_command_surface():
     assert "--env ENV-PROFILE" in result.output
     assert "├── home" in result.output
     assert "│   ├── info" in result.output
-    assert "│   ├── login [--username USERNAME]" in result.output
+    assert "│   ├── login [--env ENV-PROFILE] [--username USERNAME]" in result.output
     assert "│   ├── logout" in result.output
     assert "│   ├── status" in result.output
     assert "│   └── user" in result.output

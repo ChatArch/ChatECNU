@@ -23,7 +23,7 @@ def test_shared_runtime_dependencies_and_refresh_provider_entry_point_declared()
     )
     assert '"ChatNet>=0.2.4,<0.3.0"' in pyproject
     assert '"chatstyle>=0.2.0,<0.3.0"' in pyproject
-    assert '"chatenv>=0.2.13,<0.3.0"' in pyproject
+    assert '"chatenv>=0.2.15,<0.3.0"' in pyproject
     assert 'ecnu = "chatecnu.cli:main"' in pyproject
     assert 'chatecnu = "chatecnu.cli:main"' in pyproject
     assert '[project.entry-points."chatenv.token_refreshers"]' in pyproject

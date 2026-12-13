@@ -31,7 +31,7 @@ ecnu net install --host login.ecnu.edu.cn --ac-id 1 --campus-url "" --campus-pos
 
 ## 准备 ChatEnv
 
-ChatECNU 的 ChatEnv 类型是 `ecnu`。
+ChatECNU 的 ChatEnv 类型是 `ecnu`。需要交互填写账号密码时，使用 `chatenv init -t ecnu -i`。下方的 `-I` 表示非交互初始化。
 
 ```bash
 chatenv list
@@ -57,12 +57,21 @@ ecnu --tree-brief
 
 ## 门户最小验证
 
+默认使用 ChatEnv 的 `~/.chatarch/envs/ECNU/.env`。登录后，核对 `home info` 返回的姓名。
+
 ```bash
 ecnu home login -i
 ecnu home info
-ecnu home status
-ecnu home user
 ```
+
+如果已有命名配置 `campus`，改用以下两条命令。活动配置保持不变。
+
+```bash
+ecnu home login -e campus
+ecnu home info -e campus
+```
+
+`ecnu home status -e campus` 仅查看本地会话摘要。详见[门户会话验证](ecnu.md#portal)。
 
 ## 校园网最小验证
 

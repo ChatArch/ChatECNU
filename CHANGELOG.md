@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Accept `-e`, `--env`, and `--profile` on `home login`, `info`, `status`, `user`, and `logout`. Keep root-level `-e` and reject conflicting selections.
+- Require `chatenv>=0.2.15,<0.3.0` for isolated named profiles. Missing credentials no longer fall back to the active profile or process environment.
+- Read portal sessions through ChatEnv without rewriting tokens on page requests. A valid named session works even without its env file. Missing or expired sessions prompt a login for the selected profile, and explicit login still reports storage failures.
+- Remove CAPTCHA guesses from login output. `home login --json` now returns an outcome summary and attempt counts without raw portal responses.
+
 ## 0.2.11 - 2026-11-27
 
 - Make automatic network recovery ChatEnv-only: reload `ECNU_USERNAME` and `ECNU_PASSWORD` from the selected ECNU profile on every run, with no account snapshot, Keychain fallback, or password prompt.

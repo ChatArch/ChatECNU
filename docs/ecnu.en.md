@@ -4,28 +4,36 @@ ChatECNU splits ECNU capabilities into three groups: `home` for portal access, `
 
 ## Portal {#portal}
 
-Portal login creates an ECNU Web/API session used by home summary, user info, and visitor-account APIs. Sessions are stored in ChatEnv's runtime token store by default: `~/.chatarch/tokens/ECNU/<profile>.json`. `ecnu home status --json` returns only safe metadata such as cookie count, token file, and profile; it never prints raw cookies or CSRF values. `chatenv token refresh ECNU <profile>` can run a non-interactive OCR-backed auto-login from the matching stable env profile and fails closed when SMS or CAPTCHA retries are required.
+Portal login creates a session for the home summary, user information, and visitor accounts. ChatEnv reads `envs/ECNU/.env` by default and stores the session in `tokens/ECNU/default.json`. Both paths are relative to `$CHATARCH_HOME`, which defaults to `~/.chatarch`.
 
 ```bash
-ecnu home login --rounds 3 --topk 5 -I
+ecnu home login -I
 ecnu home info
-ecnu home status
-ecnu home user
-ecnu home logout
 ```
 
-SMS code flow:
+`home login --json` returns `success` and `requires_sms`. With automatic recognition attempts, it also reports `aborted`, `rounds`, and `captcha_attempts`. Both text and JSON omit CAPTCHA guesses and raw portal responses.
+
+### Choose a named profile
+
+If you already have a [ChatEnv](chatenv.md) profile called `campus`, log in and check the name returned by the portal.
 
 ```bash
-ecnu home login --sms-code 123456 --rounds 3 --topk 5 -I
+ecnu home login -e campus -I
+ecnu home info --env campus
 ```
 
-Manual CAPTCHA helpers remain hidden:
+`home login`, `info`, `status`, `user`, and `logout` all accept `-e`, `--env`, or `--profile`. You can also use `ecnu -e campus home login`. Conflicting profile names at the root and subcommand levels cause an error. Each selection applies to one command.
 
-```bash
-ecnu home login-init
-ecnu home login --captcha ABCD -I
-```
+### Check whether a session works
+
+- `ecnu home status -e campus --json` shows local metadata with cookies and CSRF values redacted. A saved session can expire.
+- `ecnu home info -e campus` and `ecnu home user -e campus` contact the portal. Both can use a valid session in `tokens/ECNU/campus.json` even when `campus.env` is absent. They never create or update the session file.
+- If the session is missing or the portal redirects to its login page, follow the prompt and log in with the same profile. Login requires write access and reports storage errors.
+- `ecnu net check` checks campus network access. It cannot verify a portal session or a saved password.
+
+### Verification codes
+
+Install `ChatECNU[captcha]` for automatic CAPTCHA recognition. Use `--sms-code` if the portal requests SMS verification. The hidden `home login-init` and `home login --captcha` commands still support manual CAPTCHA entry. See [ChatEnv Variables](chatenv.md) for automatic refresh.
 
 ### Explicit campus-network setup
 

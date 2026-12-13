@@ -59,7 +59,7 @@ def _load_refresh_profile_values(
     if not profile_path.exists():
         raise ValueError(f"ECNU ChatEnv profile not found or invalid: {profile_name}")
     try:
-        values = store.load_active(ECNUConfig) if profile_name == "default" else store.load_profile(ECNUConfig, profile_name)
+        values = store.load_path(profile_path, interpolate=profile_name == "default")
     except ValueError as exc:
         raise ValueError(f"ECNU ChatEnv profile not found or invalid: {profile_name}") from exc
     return profile_name, {str(key): str(value) for key, value in values.items() if value is not None}

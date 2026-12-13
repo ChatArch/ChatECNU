@@ -31,7 +31,7 @@ Managed files default to `$CHATARCH_HOME/chatecnu/` (`~/.chatarch/chatecnu/` whe
 
 ## Prepare ChatEnv
 
-ChatECNU registers the ChatEnv type `ecnu`.
+ChatECNU registers the ChatEnv type `ecnu`. To enter credentials interactively, run `chatenv init -t ecnu -i`. The `-I` option below disables prompting.
 
 ```bash
 chatenv list
@@ -55,14 +55,23 @@ ecnu --tree
 ecnu --tree-brief
 ```
 
-## Portal Smoke
+## Verify portal access
+
+ChatEnv uses `~/.chatarch/envs/ECNU/.env` by default. After login, check the name returned by `home info`.
 
 ```bash
 ecnu home login -i
 ecnu home info
-ecnu home status
-ecnu home user
 ```
+
+For an existing named profile such as `campus`, use these two commands instead. The active profile stays unchanged.
+
+```bash
+ecnu home login -e campus
+ecnu home info -e campus
+```
+
+`ecnu home status -e campus` only reports local session metadata. See [portal session checks](ecnu.md#portal).
 
 ## Campus Network Smoke
 

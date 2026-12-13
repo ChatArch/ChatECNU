@@ -31,7 +31,7 @@ chatecnu
 | `NetworkAuthClient.check()` | `ecnu net check` |
 | `NetworkAuthClient.login()` | `ecnu net login` |
 | `NetworkAuthClient.logout()` / `logout_current()` | `ecnu net logout` |
-| `NetworkAuthClient.ensure_login()` | `ecnu net ensure-login` |
+| `NetworkAuthClient.ensure_login()` | `ecnu net autologin` |
 | `PortalClient.list_visitors()` | `ecnu visitor list` |
 | `PortalClient.get_visitor()` | `ecnu visitor get` |
 | `PortalClient.create_visitor()` | `ecnu visitor create` |
@@ -54,4 +54,4 @@ API 全部为 keyword-only 参数：`home`（ChatArch 根）、`user_home`（leg
 
 完整变量说明见 [ChatEnv 变量](chatenv.md)。稳定敏感字段由 ChatEnv profile 管理；门户 Cookie/CSRF 会话状态由 ChatEnv token-store 管理，命令输出只显示安全摘要。
 
-`chatecnu.network_watch.install_service()` / `service_status()` / `uninstall_service()` implement service options on `ecnu net ensure-login`; credentials are reloaded from ChatEnv.
+`ecnu net autologin` 的服务选项分别调用 `chatecnu.network_watch.install_service()`、`service_status()` 和 `uninstall_service()`。每次检查都从 ChatEnv 重新加载凭据。

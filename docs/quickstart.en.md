@@ -77,30 +77,30 @@ ecnu home info -e campus
 
 ```bash
 ecnu net check --json
-ecnu net ensure-login -I
+ecnu net autologin -I
 ```
 
 `ECNU_NETWORK_BACKEND=python` is the default: SRun HTTP runs directly, without `auth_client` or password-bearing child-process argv. It reuses ChatEnv `ECNU_USERNAME` / `ECNU_PASSWORD` and native `ECNU_NETWORK_BASE_URL` / `ECNU_NETWORK_AC_ID`; Python imports legacy settings only with explicit `--setting-file`; login/logout verify the resulting online state and JSON reports `backend=python`. Only explicit `ECNU_NETWORK_BACKEND=binary` uses the legacy binary, where login still requires `--allow-argv-password`; `--auth-client` / `ECNU_AUTH_CLIENT` apply only to binary. The default Python path does not require `net install`.
 
 ## Scheduled automatic login on macOS
 
-Automatic recovery is part of the existing `ecnu net ensure-login` command (`chatecnu net ensure-login` is the compatibility entrypoint); no extra CLI is installed.
+`chatecnu net autologin` and `ecnu net autologin` both check once and skip login if you are already online. For scheduled checks, use `--install-service` to install a LaunchAgent for the current user.
 
 ```bash
 # Preview without writing files or starting a job
-ecnu net ensure-login --install-service --interval 60 --dry-run --json
+ecnu net autologin --install-service --interval 60 --dry-run --json
 # Install and start the current user's LaunchAgent
-ecnu net ensure-login --install-service --interval 60
+ecnu net autologin --install-service --interval 60
 # Inspect the service and latest check
-ecnu net ensure-login --service-status --json
+ecnu net autologin --service-status --json
 # Stop and remove the job, retaining ChatEnv configuration
-ecnu net ensure-login --uninstall-service
+ecnu net autologin --uninstall-service
 ```
 
 The service follows the current macOS system route. Whichever interface macOS selects is used for checks, login, and recovery; the CLI does not store or select an interface. `--probe-url` defaults to `https://www.baidu.com/` and uses HTTPS reachability rather than ICMP ping.
 
-It runs every `--interval` seconds (default 60) by invoking the installed package through `python -m chatecnu net ensure-login`. Login requires two consecutive failed probes and an explicit offline portal response. Unknown status, an authenticated network outage, and missing ChatEnv credentials do not cause blind logins. Attempts have a five-minute cooldown and a lock prevents concurrent checks.
+It runs every `--interval` seconds (default 60) by invoking the installed package through `python -m chatecnu net autologin`. Login requires two consecutive failed probes and an explicit offline portal response. Unknown status, an authenticated network outage, and missing ChatEnv credentials do not cause blind logins. Attempts have a five-minute cooldown and a lock prevents concurrent checks.
 
-Credentials always come from the selected ChatEnv ECNU profile's `ECNU_USERNAME` / `ECNU_PASSWORD`, or the active profile when `-e` is omitted. The service stores no account, password,; each background check reloads ChatEnv. Configure the ECNU profile with `chatenv` before installing the service; no account or password is entered into `ensure-login`.
+Configure ECNU with `chatenv` before installing the service. Each check reloads `ECNU_USERNAME` and `ECNU_PASSWORD` from the selected ChatEnv profile. If you omit `-e`, the service uses the active profile. The service stores neither the account nor the password.
 
 Configuration and state live in `$CHATARCH_HOME/chatecnu/wifi-autologin/` and the job in `~/Library/LaunchAgents/com.chatarch.ecnu.wifi-autologin.plist`. Reinstallation backs up old configuration and removes stale account snapshots. This is a per-user Mac service, inactive during shutdown, sleep, or user logout.

@@ -35,7 +35,8 @@ def test_tree_option_renders_visible_registered_command_surface():
     assert "│   └── user" in result.output
     assert "├── net" in result.output
     assert "│   ├── check" in result.output
-    assert "│   ├── ensure-login" in result.output
+    assert "│   ├── autologin [--install-service]" in result.output
+    assert "ensure-login" not in result.output
     assert "│   ├── login" in result.output
     assert "│   └── logout" in result.output
     assert "└── visitor" in result.output
@@ -58,6 +59,8 @@ def test_tree_brief_omits_parameter_signatures_but_keeps_nodes_and_descriptions(
     assert result.output.startswith("ecnu\n")
     assert "├── --env  # ChatEnv 配置名。" in result.output
     assert "│   ├── login  # 登录门户。" in result.output
+    assert "│   ├── autologin  # 离线时登录。" in result.output
+    assert "ensure-login" not in result.output
     assert "    └── update  # 更新访客备注和密码。" in result.output
     assert "[--username USERNAME]" not in result.output
     assert "ENV-PROFILE" not in result.output

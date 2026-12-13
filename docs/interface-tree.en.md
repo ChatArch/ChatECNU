@@ -31,7 +31,7 @@ chatecnu
 | `NetworkAuthClient.check()` | `ecnu net check` |
 | `NetworkAuthClient.login()` | `ecnu net login` |
 | `NetworkAuthClient.logout()` | `ecnu net logout` |
-| `NetworkAuthClient.ensure_login()` | `ecnu net ensure-login` |
+| `NetworkAuthClient.ensure_login()` | `ecnu net autologin` |
 | `PortalClient.list_visitors()` | `ecnu visitor list` |
 | `PortalClient.get_visitor()` | `ecnu visitor get` |
 | `PortalClient.create_visitor()` | `ecnu visitor create` |
@@ -54,4 +54,4 @@ The keyword-only API accepts `home` (ChatArch home), `user_home` (legacy entrypo
 
 See [ChatEnv Variables](chatenv.md) for the full schema. Stable sensitive fields are managed by ChatEnv profiles; portal cookie/CSRF session state is managed by ChatEnv's token store, and command output shows only safe metadata.
 
-`chatecnu.network_watch.install_service()` / `service_status()` / `uninstall_service()` implement service options on `ecnu net ensure-login`; credentials are reloaded from ChatEnv.
+`chatecnu.network_watch.install_service()` / `service_status()` / `uninstall_service()` implement the service options for `ecnu net autologin`. Each check reloads credentials from ChatEnv.

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 
+import pytest
 from click.testing import CliRunner
 
 from chatecnu.cli import main
@@ -173,7 +174,14 @@ def test_network_auth_login_cli_delegates_to_api_without_printing_password(monke
     assert fake.calls == [("login", NetworkAuthCredentials(username="student", password="secret-value"))]
 
 
-def test_network_auth_ensure_login_cli_replaces_periodic_shell_script(monkeypatch):
+def test_net_help_advertises_only_autologin():
+    result = CliRunner().invoke(main, ["net", "--help"])
+    assert result.exit_code == 0
+    assert "autologin" in result.output and "ensure-login" not in result.output
+
+
+@pytest.mark.parametrize("command", ["autologin", "ensure-login"])
+def test_net_autologin_skips_online_session_and_preserves_json_action(monkeypatch, command):
     fake = FakeNetworkAuthClient()
     monkeypatch.setattr(
         ecnu_cli,
@@ -185,7 +193,7 @@ def test_network_auth_ensure_login_cli_replaces_periodic_shell_script(monkeypatc
         main,
         [
             "net",
-            "ensure-login",
+            command,
             "--auth-client",
             "/opt/ecnu/auth_client",
             "--setting-file",
@@ -203,7 +211,7 @@ def test_network_auth_ensure_login_cli_replaces_periodic_shell_script(monkeypatc
     assert result.exit_code == 0, result.output
     assert "secret-value" not in result.output
     payload = json.loads(result.output)
-    assert payload["action"] == "ensure-login"
+    assert payload["action"] == command
     assert payload["success"] is True
     assert payload["skipped"] is True
     assert fake.calls == [("ensure_login", NetworkAuthCredentials(username="student", password="secret-value"))]

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Callable
 
@@ -415,7 +416,16 @@ def detail_log(ctx: click.Context, start: str | None, end: str | None, limit: in
     )
 
 
-@cli.group(name="net")
+class NetworkAuthGroup(click.Group):
+    """Resolve older scripts and LaunchAgents without listing the old name."""
+
+    def get_command(self, ctx: click.Context, cmd_name: str) -> click.Command | None:
+        if cmd_name == "ensure-login":
+            cmd_name = "autologin"
+        return super().get_command(ctx, cmd_name)
+
+
+@cli.group(name="net", cls=NetworkAuthGroup)
 def network_auth_group() -> None:
     """校园网联网。"""
 
@@ -554,7 +564,7 @@ def network_auth_logout(
     emit_network_auth_result(result, json_output=json_output)
 
 
-@network_auth_group.command(name="ensure-login")
+@network_auth_group.command(name="autologin")
 @click.option("--install-service", is_flag=True, help="安装并启动当前用户的定时重登服务（macOS）。")
 @click.option("--uninstall-service", is_flag=True, help="停止并卸载当前用户服务，保留配置与凭据。")
 @click.option("--service-status", is_flag=True, help="查看用户服务和最近一次检测状态。")
@@ -574,7 +584,7 @@ def network_auth_logout(
 @click.option("--json", "json_output", is_flag=True, help="输出 JSON。")
 @add_interactive_option
 @click.pass_context
-def network_auth_ensure_login(
+def network_auth_autologin(
     ctx: click.Context,
     install_service: bool,
     uninstall_service: bool,
@@ -682,7 +692,8 @@ def network_auth_ensure_login(
         allow_argv_password=allow_argv_password,
         prefer_loaded_chatenv=prefer_loaded_chatenv,
     )
-    result = client.ensure_login(credentials)
+    # Keep the Python API stable and report the command the caller used.
+    result = replace(client.ensure_login(credentials), action=ctx.info_name)
     emit_network_auth_result(result, json_output=json_output, secret_values=(credentials.password,))
 
 
@@ -1022,12 +1033,13 @@ def redact_network_auth_payload(payload: dict[str, object], *, secret_values: tu
 
 
 def format_network_auth_result(result: NetworkAuthResult) -> str:
-    if result.action == "ensure-login" and result.skipped:
+    autologin = result.action in {"autologin", "ensure-login"}
+    if autologin and result.skipped:
         base = "Already online; skipped."
     elif result.action == "logout" and result.skipped:
         base = "Already offline; skipped."
     elif result.success:
-        base = "Login OK." if result.action in {"login", "ensure-login"} else "auth_client OK."
+        base = "Login OK." if result.action == "login" or autologin else "auth_client OK."
     else:
         return "auth_client failed."
 

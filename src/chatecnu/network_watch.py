@@ -227,7 +227,7 @@ def install_service(*, base_url: str, ac_id: int, env_profile: str | None = None
     arguments = [sys.executable, "-m", "chatecnu"]
     if env_profile:
         arguments += ["-e", env_profile]
-    arguments += ["net", "ensure-login", "--service-run", "--json", "-I"]
+    arguments += ["net", "autologin", "--service-run", "--json", "-I"]
     job = {"Label": LABEL, "ProgramArguments": arguments, "RunAtLoad": True,
            "StartInterval": interval, "ProcessType": "Background", "ThrottleInterval": 30,
            "StandardOutPath": "/dev/null", "StandardErrorPath": "/dev/null",

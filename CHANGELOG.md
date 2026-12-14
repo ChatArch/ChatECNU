@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Accept `-e`, `--env`, and `--profile` after `net login`, `net autologin`, and `net install`. Reject conflicting profile selections. For `net check` and `net logout`, keep using `-e` or `--env` before `net`.
 - Rename `net ensure-login` to `net autologin` for both `ecnu` and `chatecnu`. The new command reports `autologin` as its JSON action. New LaunchAgents use the new name. Existing scripts and LaunchAgents can still use the hidden `ensure-login` alias.
 - Accept `-e`, `--env`, and `--profile` on `home login`, `info`, `status`, `user`, and `logout`. Keep root-level `-e` and reject conflicting selections.
 - Require `chatenv>=0.2.15,<0.3.0` for isolated named profiles. Missing credentials no longer fall back to the active profile or process environment.

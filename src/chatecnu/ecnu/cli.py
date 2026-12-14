@@ -136,16 +136,18 @@ def cli(
         "env_file": env_file,
     }
 
-    # A home command may select its own profile. Defer all reads until
-    # Click has parsed that option, so the active profile is never overlaid.
-    if ctx.invoked_subcommand != "home":
+    # Defer loading until Click has parsed any command-level profile.
+    if ctx.invoked_subcommand not in {"home", "net"}:
         configure_ecnu(ctx)
 
 
 def configure_ecnu(ctx: click.Context, profile: str | None = None) -> None:
     config = ctx.find_root().obj
     selected = config["env_profile"]
+    if selected is not None:
+        selected = selected.removesuffix(".env")
     if profile is not None:
+        profile = profile.removesuffix(".env")
         if selected is not None and selected != profile:
             raise click.UsageError("根命令和子命令的 --env 配置名不一致。")
         selected = profile
@@ -153,8 +155,6 @@ def configure_ecnu(ctx: click.Context, profile: str | None = None) -> None:
         raise click.UsageError("--env 和 --env-file 不能同时使用。")
     # The default token is reserved for the active .env. A separate
     # default.env must never overwrite or read that account's session.
-    if selected is not None:
-        selected = selected.removesuffix(".env")
     try:
         token_profile = portal_session_profile(selected)
         if (selected == "default" and config["use_token_store"]
@@ -173,14 +173,14 @@ def configure_ecnu(ctx: click.Context, profile: str | None = None) -> None:
     )
 
 
-def select_home_profile(ctx: click.Context, param: click.Parameter, value: str | None) -> None:
+def select_command_profile(ctx: click.Context, param: click.Parameter, value: str | None) -> None:
     if not ctx.resilient_parsing:
         configure_ecnu(ctx, value)
 
 
-home_profile_option = click.option(
+profile_option = click.option(
     "-e", "--env", "--profile", "env_profile", expose_value=False,
-    callback=select_home_profile, help="ChatEnv 配置名，默认使用 ECNU/.env。",
+    callback=select_command_profile, help="ChatEnv 配置名，默认使用 ECNU/.env。",
 )
 
 
@@ -199,7 +199,7 @@ def selftest() -> None:
 
 
 @home_group.command(name="login-init", hidden=True)
-@home_profile_option
+@profile_option
 @click.option(
     "--captcha-path",
     default=None,
@@ -215,7 +215,7 @@ def login_init(ctx: click.Context, captcha_path: str | None) -> None:
 
 
 @home_group.command(name="login")
-@home_profile_option
+@profile_option
 @click.option("--username", default=None, help="ECNU 用户名，或设置 ECNU_USERNAME。")
 @click.option("--password", default=None, help="ECNU 密码，或设置 ECNU_PASSWORD。")
 @click.option("--captcha", default=None, hidden=True, help="Captcha text from login-init image.")
@@ -268,7 +268,7 @@ def login(
 
 
 @home_group.command(name="login-auto", hidden=True)
-@home_profile_option
+@profile_option
 @click.option("--username", default=None, help="ECNU 用户名，或设置 ECNU_USERNAME。")
 @click.option("--password", default=None, help="ECNU 密码，或设置 ECNU_PASSWORD。")
 @click.option("--sms-code", default=None, help="服务端要求的短信码。")
@@ -313,7 +313,7 @@ def login_auto(
 
 
 @home_group.command(name="status")
-@home_profile_option
+@profile_option
 @click.option("--json", "json_output", is_flag=True, help="输出 JSON。")
 @click.pass_context
 def status(ctx: click.Context, json_output: bool) -> None:
@@ -323,7 +323,7 @@ def status(ctx: click.Context, json_output: bool) -> None:
 
 
 @home_group.command(name="session-info", hidden=True)
-@home_profile_option
+@profile_option
 @click.option("--json", "json_output", is_flag=True, hidden=True, help="输出 JSON。")
 @click.pass_context
 def session_info(ctx: click.Context, json_output: bool) -> None:
@@ -341,7 +341,7 @@ def cookie_header(ctx: click.Context) -> None:
 
 
 @home_group.command(name="logout")
-@home_profile_option
+@profile_option
 @click.option("--json", "json_output", is_flag=True, help="输出 JSON。")
 @click.pass_context
 def logout(ctx: click.Context, json_output: bool) -> None:
@@ -356,7 +356,7 @@ def logout(ctx: click.Context, json_output: bool) -> None:
 
 
 @home_group.command(name="info")
-@home_profile_option
+@profile_option
 @click.option("--json", "json_output", is_flag=True, help="输出 JSON。")
 @click.pass_context
 def home_info(ctx: click.Context, json_output: bool) -> None:
@@ -366,7 +366,7 @@ def home_info(ctx: click.Context, json_output: bool) -> None:
 
 
 @home_group.command(name="user")
-@home_profile_option
+@profile_option
 @click.option("--json", "json_output", is_flag=True, help="输出 JSON。")
 @click.pass_context
 def user_info(ctx: click.Context, json_output: bool) -> None:
@@ -426,11 +426,17 @@ class NetworkAuthGroup(click.Group):
 
 
 @cli.group(name="net", cls=NetworkAuthGroup)
-def network_auth_group() -> None:
+@click.pass_context
+def network_auth_group(ctx: click.Context) -> None:
     """校园网联网。"""
+
+    # These commands accept only the root selector.
+    if ctx.invoked_subcommand in {"check", "logout"}:
+        configure_ecnu(ctx)
 
 
 @network_auth_group.command(name="install")
+@profile_option
 @click.option("--host", default="login.ecnu.edu.cn", show_default=True, help="认证主机（可带 :port，不含 scheme/path）。")
 @click.option("--ac-id", default=1, show_default=True, type=click.IntRange(min=1), help="接入控制器 acid。")
 @click.option("--campus-url", default="", help="campus_url，默认空字符串。")
@@ -491,6 +497,7 @@ def network_auth_check(
 
 
 @network_auth_group.command(name="login")
+@profile_option
 @click.option("--auth-client", "auth_client_path", default=None, help="auth_client 路径。")
 @click.option("--setting-file", default=None, help="显式设置文件；Python默认使用ChatEnv原生网络配置。")
 @click.option("--username", default=None, help="ECNU 用户名。")
@@ -565,6 +572,7 @@ def network_auth_logout(
 
 
 @network_auth_group.command(name="autologin")
+@profile_option
 @click.option("--install-service", is_flag=True, help="安装并启动当前用户的定时重登服务（macOS）。")
 @click.option("--uninstall-service", is_flag=True, help="停止并卸载当前用户服务，保留配置与凭据。")
 @click.option("--service-status", is_flag=True, help="查看用户服务和最近一次检测状态。")

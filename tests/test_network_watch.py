@@ -8,11 +8,14 @@ import subprocess
 from types import SimpleNamespace
 from unittest.mock import Mock
 
+from chatenv import EnvStore, get_paths
 from click.testing import CliRunner
 import pytest
 
 from chatecnu import network_watch as watch
 from chatecnu.cli import main
+from chatecnu.config import ECNUConfig
+from chatecnu.network_http import PythonNetworkAuthClient
 from chatecnu.network_auth import NetworkAuthCredentials
 
 
@@ -70,6 +73,20 @@ def test_current_and_legacy_jobs_run_the_same_service_check(setup, monkeypatch, 
     assert result.exit_code == 0, result.output
     assert json.loads(result.output)["status"] == "online"
     run.assert_called_once()
+
+
+def test_service_install_uses_command_profile_for_scheduled_runs(setup, monkeypatch):
+    store = EnvStore(get_paths().envs_dir)
+    store.save_profile(ECNUConfig, "campus", {"ECNU_USERNAME": "fixture", "ECNU_PASSWORD": "test-only"})
+    monkeypatch.setattr(PythonNetworkAuthClient, "check", setup[1].check)
+    result = CliRunner().invoke(main, [
+        "-e", "campus.env", "net", "autologin", "--install-service", "-e", "campus", "--json",
+    ])
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.output)["chat_env_profile"] == "campus"
+    job = plistlib.loads(watch.paths()["plist"].read_bytes())
+    assert job["ProgramArguments"][3:7] == ["-e", "campus", "net", "autologin"]
+    assert "test-only" not in result.output and "test-only" not in str(job)
 
 
 def test_old_standalone_job_is_backed_up_and_migrated(setup):

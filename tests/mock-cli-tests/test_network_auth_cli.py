@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 
 import pytest
+from chatenv import EnvStore
 from click.testing import CliRunner
 
 from chatecnu.cli import main
@@ -324,3 +325,54 @@ def test_network_auth_cli_process_env_overrides_default_active_chatenv(monkeypat
     assert result.exit_code == 0, result.output
     assert fake.calls == [("login", NetworkAuthCredentials(username="process-user", password="process-secret"))]
     assert "process-secret" not in result.output
+
+
+@pytest.mark.parametrize("command, method", [("login", "login"), ("autologin", "ensure_login")])
+@pytest.mark.parametrize("option", ["-e", "--env", "--profile"])
+def test_network_login_uses_only_selected_profile(tmp_path, monkeypatch, command, method, option):
+    monkeypatch.setenv("CHATARCH_HOME", str(tmp_path))
+    monkeypatch.setenv("ECNU_PASSWORD", "process-secret")
+    store = EnvStore(tmp_path / "envs")
+    store.save_profile(ecnu_cli.ECNUConfig, "campus", {"ECNU_USERNAME": "student", "ECNU_PASSWORD": "named-secret"})
+    monkeypatch.setattr(EnvStore, "load_active", lambda *a: pytest.fail("unexpected active read"))
+    fake = FakeNetworkAuthClient()
+    monkeypatch.setattr(ecnu_cli, "make_network_auth_client", lambda **kwargs: fake)
+    result = CliRunner().invoke(main, ["net", command, option, "campus", "-I"])
+    assert result.exit_code == 0, result.output
+    assert fake.calls == [(method, NetworkAuthCredentials("student", "named-secret"))]
+    assert "secret" not in result.output
+
+
+@pytest.mark.parametrize("command", ["login", "autologin"])
+def test_network_login_incomplete_profile_fails_before_connecting(tmp_path, monkeypatch, command):
+    monkeypatch.setenv("CHATARCH_HOME", str(tmp_path))
+    monkeypatch.setenv("ECNU_PASSWORD", "process-secret")
+    store = EnvStore(tmp_path / "envs")
+    store.save_active(ecnu_cli.ECNUConfig, {"ECNU_PASSWORD": "active-secret"})
+    store.save_profile(ecnu_cli.ECNUConfig, "campus", {"ECNU_USERNAME": "student"})
+    monkeypatch.setattr(ecnu_cli, "make_network_auth_client", lambda **kwargs: pytest.fail("unexpected network"))
+    result = CliRunner().invoke(main, ["net", command, "-e", "campus", "-I"])
+    assert result.exit_code != 0 and "password" in result.output.lower()
+    assert "secret" not in result.output
+
+
+@pytest.mark.parametrize("command", ["login", "autologin", "install"])
+def test_network_profile_conflict_is_a_usage_error(tmp_path, monkeypatch, command):
+    monkeypatch.setenv("CHATARCH_HOME", str(tmp_path))
+    result = CliRunner().invoke(main, ["-e", "first", "net", command, "-e", "second"])
+    assert result.exit_code == 2 and "不一致" in result.output
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("command", ["check", "logout"])
+def test_network_session_commands_keep_root_selector_only(tmp_path, monkeypatch, command):
+    monkeypatch.setenv("CHATARCH_HOME", str(tmp_path))
+    store = EnvStore(tmp_path / "envs")
+    store.save_profile(ecnu_cli.ECNUConfig, "campus", {"ECNU_USERNAME": "student"})
+    fake = FakeNetworkAuthClient()
+    monkeypatch.setattr(ecnu_cli, "make_network_auth_client", lambda **kwargs: fake)
+    result = CliRunner().invoke(main, ["net", command, "-e", "campus"])
+    assert result.exit_code == 2 and not fake.calls
+    result = CliRunner().invoke(main, ["-e", "campus", "net", command])
+    assert result.exit_code == 0, result.output
+    assert fake.calls == [(command, "student" if command == "logout" else None)]

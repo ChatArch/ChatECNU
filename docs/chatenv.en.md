@@ -17,6 +17,8 @@ List existing profiles with `chatenv list -t ecnu`. To create a named profile, r
 
 `ecnu -e campus home login` and `ecnu home login -e campus` select a profile for one command and leave the active profile unchanged. Named profiles use only their own fields and schema defaults. Missing credentials stay unset even if the active profile or process environment supplies them. If `campus.env` is absent, `ecnu home info -e campus` can still use a valid session for `campus`.
 
+Use `-e`, `--env`, or `--profile` after `net login`, `net autologin`, or `net install` to select a ChatEnv profile. All network commands still accept `-e` or `--env` before `net`. For `net check` and `net logout`, use only that root position. Conflicting profile names cause an error.
+
 `ecnu net install` updates only `ECNU_AUTH_CLIENT` and `ECNU_AUTH_SETTING_FILE` through EnvStore, retaining every other stored value. Without `-e`, it updates the active `envs/ECNU/.env`; with `ecnu -e campus net install`, only `envs/ECNU/campus.env` changes and the active file stays untouched. Process credentials are not backfilled. `--dry-run` performs no profile writes. The hidden `--env-file` override is not accepted by the installer.
 
 ## Variables
@@ -43,6 +45,7 @@ chatenv token status ECNU default
 ecnu home status -e campus
 chatenv token status ECNU campus
 ecnu -e campus net check --json
+ecnu net autologin -e campus -I
 ```
 
 `chatenv token refresh ECNU campus` uses the credentials in `campus.env` for non-interactive OCR login. ChatEnv saves the session on success. To refresh the default session with the active configuration, run `chatenv token refresh ECNU default`. If the portal requires SMS verification or rejects all CAPTCHA candidates, automatic refresh stops. Use `home login` for the same profile.

@@ -17,6 +17,8 @@ ChatECNU 使用 ChatEnv 的 `ecnu` 类型，要求 `chatenv>=0.2.15,<0.3.0`。�
 
 `ecnu -e campus home login` 和 `ecnu home login -e campus` 都只选择本次命令的配置，不切换活动配置。命名配置只读取自身字段并应用字段默认值，缺少的凭据不会从活动配置或进程环境补齐。即使 `campus.env` 缺失，`ecnu home info -e campus` 仍可使用有效的同名会话。
 
+在 `net login`、`net autologin` 或 `net install` 后加 `-e`、`--env` 或 `--profile` 即可选择 ChatEnv 配置。所有校园网命令仍支持在 `net` 前使用 `-e` 或 `--env`，其中 `net check` 和 `net logout` 只支持这种写法。前后指定的配置名不一致时，命令会报错。
+
 `ecnu net install` 通过 EnvStore 只更新 `ECNU_AUTH_CLIENT` 和 `ECNU_AUTH_SETTING_FILE`，保留其他已存值。不带 `-e` 更新 active `envs/ECNU/.env`；`ecnu -e campus net install` 只写 `envs/ECNU/campus.env`，active 不变，不回填进程环境凭据。`--dry-run` 不写 profile；安装器不接受隐藏的 `--env-file` override。
 
 ## 变量
@@ -43,6 +45,7 @@ chatenv token status ECNU default
 ecnu home status -e campus
 chatenv token status ECNU campus
 ecnu -e campus net check --json
+ecnu net autologin -e campus -I
 ```
 
 `chatenv token refresh ECNU campus` 使用 `campus.env` 的账号密码和 OCR 非交互登录，成功后由 ChatEnv 保存会话。默认会话用 `chatenv token refresh ECNU default` 刷新，凭据来自活动配置。如果门户要求短信验证或所有验证码候选均失败，自动刷新会停止。请改用对应配置的 `home login`。

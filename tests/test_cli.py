@@ -35,7 +35,9 @@ def test_tree_option_renders_visible_registered_command_surface():
     assert "│   └── user" in result.output
     assert "├── net" in result.output
     assert "│   ├── check" in result.output
-    assert "│   ├── autologin [--install-service]" in result.output
+    assert "│   ├── autologin [--env ENV-PROFILE] [--install-service]" in result.output
+    assert "│   ├── install [--env ENV-PROFILE] [--host HOST]" in result.output
+    assert "│   ├── login [--env ENV-PROFILE] [--auth-client" in result.output
     assert "ensure-login" not in result.output
     assert "│   ├── login" in result.output
     assert "│   └── logout" in result.output

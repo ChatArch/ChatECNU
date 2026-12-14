@@ -20,7 +20,7 @@ pip install "ChatECNU[captcha]"
 ecnu net install --dry-run --json
 ecnu net install --json
 # Update only this ChatEnv profile without activating it:
-ecnu -e campus net install --json
+ecnu net install --profile campus --json
 # Customize a new endpoint configuration; never pass credentials or tokens:
 ecnu net install --host login.ecnu.edu.cn --ac-id 1 --campus-url "" --campus-postfix ""
 ```
@@ -79,6 +79,8 @@ ecnu home info -e campus
 ecnu net check --json
 ecnu net autologin -I
 ```
+
+For the named profile `campus`, run `ecnu net autologin -e campus -I` to log in if needed. To check connectivity alone, run `ecnu -e campus net check --json`.
 
 `ECNU_NETWORK_BACKEND=python` is the default: SRun HTTP runs directly, without `auth_client` or password-bearing child-process argv. It reuses ChatEnv `ECNU_USERNAME` / `ECNU_PASSWORD` and native `ECNU_NETWORK_BASE_URL` / `ECNU_NETWORK_AC_ID`; Python imports legacy settings only with explicit `--setting-file`; login/logout verify the resulting online state and JSON reports `backend=python`. Only explicit `ECNU_NETWORK_BACKEND=binary` uses the legacy binary, where login still requires `--allow-argv-password`; `--auth-client` / `ECNU_AUTH_CLIENT` apply only to binary. The default Python path does not require `net install`.
 

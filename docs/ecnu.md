@@ -43,7 +43,7 @@ ecnu home info --env campus
 ecnu net install --dry-run --json
 ecnu net install --json
 # 只更新指定 ChatEnv profile，不激活它：
-ecnu -e campus net install --json
+ecnu net install --profile campus --json
 # 新配置可定制认证端点；不要传账号、密码或 token：
 ecnu net install --host login.ecnu.edu.cn --ac-id 1 --campus-url "" --campus-postfix ""
 ```
@@ -56,11 +56,14 @@ ecnu net install --host login.ecnu.edu.cn --ac-id 1 --campus-url "" --campus-pos
 
 默认 `ECNU_NETWORK_BACKEND=python`：直接执行 SRun HTTP 协议，不运行 `auth_client`，不通过外部进程 argv 传密码。复用 ChatEnv 的 `ECNU_USERNAME` / `ECNU_PASSWORD` 及原生 `ECNU_NETWORK_BASE_URL` / `ECNU_NETWORK_AC_ID`；Python 仅在显式 `--setting-file` 时导入旧格式；登录/退出后重新检查实际在线状态，JSON 返回 `backend=python`。只有显式选择 `ECNU_NETWORK_BACKEND=binary` 才使用旧二进制，且登录仍需 `--allow-argv-password`；`--auth-client` / `ECNU_AUTH_CLIENT` 也仅作用于 binary。默认 Python 路径不需要 `net install`。
 
+在 `net login`、`net autologin` 或 `net install` 后加 `-e`、`--env` 或 `--profile` 即可选择 ChatEnv 配置。所有校园网命令仍支持在 `net` 前使用 `-e` 或 `--env`，其中 `net check` 和 `net logout` 只支持这种写法。前后指定的配置名不一致时，命令会报错。
+
 ```bash
-ecnu net check --json
-ecnu net login -I
-ecnu net logout -I
-ecnu net autologin -I
+ecnu -e campus net check --json
+ecnu net login -e campus -I
+ecnu net autologin --env campus -I
+# 需要退出校园网时单独运行下行命令
+# ecnu -e campus net logout -I
 ```
 
 单次运行 `ecnu net autologin --json -I` 时，返回的 `action` 为 `autologin`。已在线时会跳过登录，`skipped` 为 `true`。

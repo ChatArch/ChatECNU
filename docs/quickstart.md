@@ -20,7 +20,7 @@ pip install "ChatECNU[captcha]"
 ecnu net install --dry-run --json
 ecnu net install --json
 # 只更新指定 ChatEnv profile，不激活它：
-ecnu -e campus net install --json
+ecnu net install --profile campus --json
 # 新配置可定制认证端点；不要传账号、密码或 token：
 ecnu net install --host login.ecnu.edu.cn --ac-id 1 --campus-url "" --campus-postfix ""
 ```
@@ -79,6 +79,8 @@ ecnu home info -e campus
 ecnu net check --json
 ecnu net autologin -I
 ```
+
+用命名配置 `campus` 检查并按需登录时，运行 `ecnu net autologin -e campus -I`。只检查联网状态时，运行 `ecnu -e campus net check --json`。
 
 默认 `ECNU_NETWORK_BACKEND=python`：直接执行 SRun HTTP 协议，不运行 `auth_client`，不通过外部进程 argv 传密码。复用 ChatEnv 的 `ECNU_USERNAME` / `ECNU_PASSWORD` 及原生 `ECNU_NETWORK_BASE_URL` / `ECNU_NETWORK_AC_ID`；Python 仅在显式 `--setting-file` 时导入旧格式；登录/退出后重新检查实际在线状态，JSON 返回 `backend=python`。只有显式选择 `ECNU_NETWORK_BACKEND=binary` 才使用旧二进制，且登录仍需 `--allow-argv-password`；`--auth-client` / `ECNU_AUTH_CLIENT` 也仅作用于 binary。默认 Python 路径不需要 `net install`。
 

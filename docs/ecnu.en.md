@@ -35,49 +35,20 @@ ecnu home info --env campus
 
 Install `ChatECNU[captcha]` for automatic CAPTCHA recognition. Use `--sms-code` if the portal requests SMS verification. The hidden `home login-init` and `home login --captcha` commands still support manual CAPTCHA entry. See [ChatEnv Variables](chatenv.md) for automatic refresh.
 
-### Explicit campus-network setup
-
-`pip install` does not modify user files. The default Python backend needs no auth_client installation. The following explicit offline installer prepares only the Linux x86_64 binary compatibility backend:
-
-```bash
-ecnu net install --dry-run --json
-ecnu net install --json
-# Update only this ChatEnv profile without activating it:
-ecnu net install --profile campus --json
-# Customize a new endpoint configuration; never pass credentials or tokens:
-ecnu net install --host login.ecnu.edu.cn --ac-id 1 --campus-url "" --campus-postfix ""
-```
-
-Managed files default to `$CHATARCH_HOME/chatecnu/` (`~/.chatarch/chatecnu/` when unset): `bin/auth_client` and `config/auth-setting.toml`. The legacy entries `~/.local/bin/auth_client` and `~/.auth-setting` are thin symlinks. Usable existing legacy files are preserved byte-for-byte and selected as-is, never relocated; repeated installation does not rewrite files. Endpoint options affect newly generated settings only; replacing existing settings requires explicit `--force`. Replaced files/symlinks are backed up under `chatecnu/backups/<id>/`; unknown symlink targets stay untouched, and directory conflicts always fail.
-
-`--dry-run` creates no directories or ChatEnv profiles. `--json` reads back paths, sources and actions, not profile values. Only `ECNU_AUTH_CLIENT` / `ECNU_AUTH_SETTING_FILE` are updated through EnvStore; credentials and other values are preserved. No login, restart, daemon installation or download occurs. Mac, Windows and Linux ARM fail before writes, including dry-run.
-
 ## Campus network access {#network-login}
 
-`ECNU_NETWORK_BACKEND=python` is the default: SRun HTTP runs directly, without `auth_client` or password-bearing child-process argv. It reuses ChatEnv `ECNU_USERNAME` / `ECNU_PASSWORD` and native `ECNU_NETWORK_BASE_URL` / `ECNU_NETWORK_AC_ID`; Python imports legacy settings only with explicit `--setting-file`; login/logout verify the resulting online state and JSON reports `backend=python`. Only explicit `ECNU_NETWORK_BACKEND=binary` uses the legacy binary, where login still requires `--allow-argv-password`; `--auth-client` / `ECNU_AUTH_CLIENT` apply only to binary. The default Python path does not require `net install`.
+ChatECNU connects directly to the SRun API using a native Python client. It reads `ECNU_USERNAME` and `ECNU_PASSWORD` from ChatEnv. To customize the authentication endpoint or access controller ID, set `ECNU_NETWORK_BASE_URL` and `ECNU_NETWORK_AC_ID` in the same profile.
 
-Use `-e`, `--env`, or `--profile` after `net login`, `net autologin`, or `net install` to select a ChatEnv profile. All network commands still accept `-e` or `--env` before `net`. For `net check` and `net logout`, use only that root position. Conflicting profile names cause an error.
+Use `chatenv new -t ecnu -i` to create a named profile such as `campus`. All network commands accept `-e` or `--env` before `net`. You can also place `-e`, `--env`, or `--profile` after `net login` and `net autologin`. Conflicting profile names cause an error.
 
-```bash
-ecnu -e campus net check --json
-ecnu net login -e campus -I
-ecnu net autologin --env campus -I
-# To log out, run this command separately
-# ecnu -e campus net logout -I
-```
+| Command | Behavior |
+| --- | --- |
+| `ecnu -e campus net check --json` | Checks the current network session without a password |
+| `ecnu net login -e campus -I` | Logs in and checks that the network is online |
+| `ecnu net autologin --env campus -I` | Checks first and logs in only if the network reports an offline session |
+| `ecnu -e campus net logout -I` | Logs out and verifies the offline state |
 
-For a single check, `ecnu net autologin --json -I` returns `autologin` in the `action` field. If the network session is already online, `skipped` is `true`.
-
-New settings contain only these four TOML fields, with no credentials:
-
-```toml
-host = "login.ecnu.edu.cn"
-acid = 1
-campus_url = ""
-campus_postfix = ""
-```
-
-After installation, the wrapper reads the installer-configured `ECNU_AUTH_SETTING_FILE` and passes `-c` to the helper. `--host` accepts a hostname or IPv4 with an optional port, not a scheme/path/userinfo; `--ac-id` is a positive integer. Usable existing settings must be valid TOML containing all four fields. Preview backups/replacements with `--force --dry-run --json`, then remove `--dry-run` after review. Backups are not automatically restored. OS-level I/O failures can leave partial files; inspect paths/actions and retry safely.
+For a single check, `ecnu net autologin --json -I` returns `autologin` in the `action` field. If the network session is already online, the command skips login and returns `skipped=true`. A skipped login leaves the selected profile’s password unverified. Use `net check` if you only need status.
 
 ## Visitor accounts {#visitor}
 

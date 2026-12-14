@@ -17,9 +17,9 @@ ChatECNU 使用 ChatEnv 的 `ecnu` 类型，要求 `chatenv>=0.2.15,<0.3.0`。�
 
 `ecnu -e campus home login` 和 `ecnu home login -e campus` 都只选择本次命令的配置，不切换活动配置。命名配置只读取自身字段并应用字段默认值，缺少的凭据不会从活动配置或进程环境补齐。即使 `campus.env` 缺失，`ecnu home info -e campus` 仍可使用有效的同名会话。
 
-在 `net login`、`net autologin` 或 `net install` 后加 `-e`、`--env` 或 `--profile` 即可选择 ChatEnv 配置。所有校园网命令仍支持在 `net` 前使用 `-e` 或 `--env`，其中 `net check` 和 `net logout` 只支持这种写法。前后指定的配置名不一致时，命令会报错。
+所有校园网命令都可在 `net` 前加 `-e` 或 `--env`。`net login` 和 `net autologin` 还支持在子命令后加 `-e`、`--env` 或 `--profile`。前后指定不同的配置名会报错。
 
-`ecnu net install` 通过 EnvStore 只更新 `ECNU_AUTH_CLIENT` 和 `ECNU_AUTH_SETTING_FILE`，保留其他已存值。不带 `-e` 更新 active `envs/ECNU/.env`；`ecnu -e campus net install` 只写 `envs/ECNU/campus.env`，active 不变，不回填进程环境凭据。`--dry-run` 不写 profile；安装器不接受隐藏的 `--env-file` override。
+未指定配置名时，校园网命令优先使用进程环境中非空的同名变量，再读取活动配置和默认值。
 
 ## 变量
 
@@ -29,10 +29,7 @@ ChatECNU 使用 ChatEnv 的 `ecnu` 类型，要求 `chatenv>=0.2.15,<0.3.0`。�
 | `ECNU_PASSWORD` | 门户和校园网共用密码 | 是 |
 | `ECNU_BASE_URL` | 门户基地址 | 否 |
 | `ECNU_NETWORK_BASE_URL` | 校园网认证基地址，默认 `https://login.ecnu.edu.cn`，不同于门户管理地址 | 否 |
-| `ECNU_NETWORK_AC_ID` | 校园网AC ID，默认 `1` | 否 |
-| `ECNU_NETWORK_BACKEND` | 默认 `python`；显式 `binary` 才用兼容二进制 | 否 |
-| `ECNU_AUTH_CLIENT` | binary 后端可选二进制路径 | 否 |
-| `ECNU_AUTH_SETTING_FILE` | binary 设置文件；默认 Python 不读取 | 否 |
+| `ECNU_NETWORK_AC_ID` | 校园网接入控制器 ID，取正整数，默认为 `1` | 否 |
 | `ECNU_VISITOR_PASSWORD1` | 默认访客账号一密码 | 是 |
 | `ECNU_VISITOR_PASSWORD2` | 默认访客账号二密码 | 是 |
 | `ECNU_VISITOR_REMARK` | 默认访客备注 | 否 |

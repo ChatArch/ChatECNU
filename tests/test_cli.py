@@ -34,13 +34,14 @@ def test_tree_option_renders_visible_registered_command_surface():
     assert "│   ├── status" in result.output
     assert "│   └── user" in result.output
     assert "├── net" in result.output
-    assert "│   ├── check" in result.output
-    assert "│   ├── autologin [--env ENV-PROFILE] [--install-service]" in result.output
-    assert "│   ├── install [--env ENV-PROFILE] [--host HOST]" in result.output
-    assert "│   ├── login [--env ENV-PROFILE] [--auth-client" in result.output
+    net = result.output.split("├── net", 1)[1].split("└── visitor", 1)[0]
+    assert "│   ├── check [--json]" in net
+    assert "│   ├── autologin [--env ENV-PROFILE] [--install-service]" in net
+    assert "│   ├── login [--env ENV-PROFILE] [--username USERNAME]" in net
+    assert "│   └── logout [--username USERNAME]" in net
+    for removed in ("── install ", "--auth-client", "--setting-file", "--allow-argv-password"):
+        assert removed not in net
     assert "ensure-login" not in result.output
-    assert "│   ├── login" in result.output
-    assert "│   └── logout" in result.output
     assert "└── visitor" in result.output
     assert "    ├── create" in result.output
     assert "    ├── default" in result.output
@@ -66,7 +67,7 @@ def test_tree_brief_omits_parameter_signatures_but_keeps_nodes_and_descriptions(
     assert "    └── update  # 更新访客备注和密码。" in result.output
     assert "[--username USERNAME]" not in result.output
     assert "ENV-PROFILE" not in result.output
-    assert "AUTH-CLIENT-PATH" not in result.output
+    assert "── install " not in result.output
 
 
 def test_tree_uses_canonical_root_through_chatecnu_compatibility_alias():
@@ -125,17 +126,18 @@ def test_format_network_auth_check_displays_login_info():
         action="check",
         success=True,
         returncode=0,
-        stdout="Account 20260001 is online.\n",
-        stderr='time="2026-08-05T04:11:52+08:00" level=info Online=true Username=20260001\n',
-        redacted_command="auth_client check",
+        stdout="",
+        stderr="",
+        redacted_command="python-http check",
         online=True,
-        account="20260001",
-        username="20260001",
+        account="student",
+        username="student",
+        backend="python",
     )
 
     summary = format_network_auth_result(result)
 
-    assert "auth_client OK." in summary
+    assert "Check OK." in summary
     assert "Online: true" in summary
-    assert "Account: 20260001" in summary
-    assert "Username: 20260001" in summary
+    assert "Account: student" in summary
+    assert "Username: student" in summary

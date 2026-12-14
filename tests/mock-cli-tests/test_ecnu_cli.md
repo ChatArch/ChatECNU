@@ -86,5 +86,5 @@
 
 - Do not send a saved session to a changed portal URL or reuse it after a profile changes accounts. A read-only request must leave the old record intact.
 - Filtered log lookups use a read-only POST. A login redirect or HTTP 401 gives the same login hint as a missing session.
-- Named profiles retain literal values through network tool installation and token refresh. No process variables are substituted.
+- Named profiles retain literal values through login and token refresh. No process variables are substituted.
 - A separate `default.env` cannot take over the active token. The optional `.env` suffix on a profile name selects the same token.

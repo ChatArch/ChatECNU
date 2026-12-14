@@ -35,49 +35,20 @@ ecnu home info --env campus
 
 自动识别需要安装 `ChatECNU[captcha]`。如门户要求短信验证码，按提示使用 `--sms-code`。手动验证码流程仍可通过隐藏的 `home login-init` 与 `home login --captcha` 使用。自动刷新流程见 [ChatEnv 变量](chatenv.md)。
 
-### 显式准备校园网工具
-
-`pip install` 不会改用户文件。默认 Python 后端无需安装 auth_client；下面的显式离线安装器只准备 Linux x86_64 binary 兼容后端：
-
-```bash
-ecnu net install --dry-run --json
-ecnu net install --json
-# 只更新指定 ChatEnv profile，不激活它：
-ecnu net install --profile campus --json
-# 新配置可定制认证端点；不要传账号、密码或 token：
-ecnu net install --host login.ecnu.edu.cn --ac-id 1 --campus-url "" --campus-postfix ""
-```
-
-实体默认在 `$CHATARCH_HOME/chatecnu/`（未设置时 `~/.chatarch/chatecnu/`）：`bin/auth_client`、`config/auth-setting.toml`；兼容入口为 `~/.local/bin/auth_client`、`~/.auth-setting` 薄链接。既有可用 legacy 文件会原样保留并被选用，不迁移、不覆盖；重复安装不重写。端点选项只影响新生成的设置；修改既有设置须显式 `--force`。替换前原文件/链接备份到 `chatecnu/backups/<id>/`，未知链接目标不修改；目录冲突始终失败。
-
-`--dry-run` 连目录和 ChatEnv profile 都不创建；`--json` 回读路径、来源与动作，不输出 profile 值。只通过 EnvStore 更新 `ECNU_AUTH_CLIENT` / `ECNU_AUTH_SETTING_FILE`，保留凭据和其他值。安装器不登录、不重启、不安装 daemon、无下载；Mac、Windows、Linux ARM 在写入前失败（包括 dry-run）。
-
 ## 校园网联网 {#network-login}
 
-默认 `ECNU_NETWORK_BACKEND=python`：直接执行 SRun HTTP 协议，不运行 `auth_client`，不通过外部进程 argv 传密码。复用 ChatEnv 的 `ECNU_USERNAME` / `ECNU_PASSWORD` 及原生 `ECNU_NETWORK_BASE_URL` / `ECNU_NETWORK_AC_ID`；Python 仅在显式 `--setting-file` 时导入旧格式；登录/退出后重新检查实际在线状态，JSON 返回 `backend=python`。只有显式选择 `ECNU_NETWORK_BACKEND=binary` 才使用旧二进制，且登录仍需 `--allow-argv-password`；`--auth-client` / `ECNU_AUTH_CLIENT` 也仅作用于 binary。默认 Python 路径不需要 `net install`。
+ChatECNU 使用原生 Python 客户端直接访问 SRun 接口。账号和密码读取自 ChatEnv 的 `ECNU_USERNAME` 和 `ECNU_PASSWORD`。如需更改认证地址或接入控制器 ID，在同一配置中设置 `ECNU_NETWORK_BASE_URL` 和 `ECNU_NETWORK_AC_ID`。
 
-在 `net login`、`net autologin` 或 `net install` 后加 `-e`、`--env` 或 `--profile` 即可选择 ChatEnv 配置。所有校园网命令仍支持在 `net` 前使用 `-e` 或 `--env`，其中 `net check` 和 `net logout` 只支持这种写法。前后指定的配置名不一致时，命令会报错。
+用 `chatenv new -t ecnu -i` 创建命名配置，例如 `campus`。所有校园网命令都可在 `net` 前加 `-e` 或 `--env`。`net login` 和 `net autologin` 还支持在子命令后加 `-e`、`--env` 或 `--profile`。前后指定不同的配置名会报错。
 
-```bash
-ecnu -e campus net check --json
-ecnu net login -e campus -I
-ecnu net autologin --env campus -I
-# 需要退出校园网时单独运行下行命令
-# ecnu -e campus net logout -I
-```
+| 命令 | 行为 |
+| --- | --- |
+| `ecnu -e campus net check --json` | 无需密码，查询本机校园网认证状态 |
+| `ecnu net login -e campus -I` | 登录后检查是否已在线 |
+| `ecnu net autologin --env campus -I` | 先检查状态，确认离线后才登录 |
+| `ecnu -e campus net logout -I` | 退出后检查是否已离线 |
 
-单次运行 `ecnu net autologin --json -I` 时，返回的 `action` 为 `autologin`。已在线时会跳过登录，`skipped` 为 `true`。
-
-新生成设置只有以下四个 TOML 字段，不含凭据：
-
-```toml
-host = "login.ecnu.edu.cn"
-acid = 1
-campus_url = ""
-campus_postfix = ""
-```
-
-安装后 wrapper 会读取 installer 写入的 `ECNU_AUTH_SETTING_FILE`，并向 helper 传 `-c`。`--host` 接受主机名或 IPv4（可带端口，不含 scheme/path/userinfo）；`--ac-id` 为正整数。可用既有设置需要合法 TOML 和这四个字段。`--force --dry-run --json` 可预览备份/替换计划；确认后去掉 `--dry-run`。备份不会自动还原；系统 I/O 失败可能留下部分文件，可检查 JSON/路径后重试。
+单次运行 `ecnu net autologin --json -I` 时，返回的 `action` 为 `autologin`。如果网络已在线，命令跳过登录并返回 `skipped=true`。跳过登录时没有验证所选配置的密码。仅需查询状态时，使用 `net check`。
 
 ## 访客账号 {#visitor}
 

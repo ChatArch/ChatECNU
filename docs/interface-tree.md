@@ -7,10 +7,11 @@ chatecnu
 ├── cli.main                 # Click 入口；安装后提供 ecnu 与兼容别名 chatecnu
 ├── config.ECNUConfig        # ChatEnv ecnu 类型
 ├── ecnu.session_tokens      # ECNU 门户会话的 ChatEnv token-store adapter
-├── network_auth             # 校园网 auth_client 包装
-├── network_interface        # macOS network transport helpers
-├── network_watch            # Package-owned automatic login user service
-├── network_install          # 离线 helper/config 安装器
+├── network_auth             # 校园网凭据与结果类型
+├── network_http             # 原生 Python 校园网客户端
+├── network_protocol         # SRun 协议实现
+├── network_interface        # macOS 网络接口工具
+├── network_watch            # macOS 定时自动重登
 └── ecnu.portal              # ECNU 门户客户端
 ```
 
@@ -26,29 +27,32 @@ chatecnu
 | `PortalClient.home_summary()` | `ecnu home info` |
 | `PortalClient.user_info()` | `ecnu home user` |
 | `PortalClient.auth_logs()` / `detail_logs()` | `ecnu debug ...`（隐藏） |
-| `chatecnu.network_install.install_network_auth()` | `ecnu net install` |
-| `chatecnu.network_install.state_paths()` | 安装 JSON 的实体/兼容路径回读 |
-| `NetworkAuthClient.check()` | `ecnu net check` |
-| `NetworkAuthClient.login()` | `ecnu net login` |
-| `NetworkAuthClient.logout()` / `logout_current()` | `ecnu net logout` |
-| `NetworkAuthClient.ensure_login()` | `ecnu net autologin` |
+| `PythonNetworkAuthClient.check()` | `ecnu net check` |
+| `PythonNetworkAuthClient.login()` | `ecnu net login` |
+| `PythonNetworkAuthClient.logout()` / `logout_current()` | `ecnu net logout` |
+| `PythonNetworkAuthClient.ensure_login()` | `ecnu net autologin` |
 | `PortalClient.list_visitors()` | `ecnu visitor list` |
 | `PortalClient.get_visitor()` | `ecnu visitor get` |
 | `PortalClient.create_visitor()` | `ecnu visitor create` |
 | `PortalClient.update_visitor()` | `ecnu visitor update` |
 | `PortalClient.delete_visitor()` | `ecnu visitor delete` |
 
-## 安装器 Python API
+## 校园网 Python API
+
+`check()` 查询当前校园网连接，无需传入凭据。先看 `success` 判断查询是否成功，再看 `online` 判断是否在线。
 
 ```python
-from chatecnu.network_install import install_network_auth, state_paths
+from chatecnu.network_http import PythonNetworkAuthClient
 
-paths = state_paths()  # 不写入，使用 ChatEnv get_paths().home_dir。
-plan = install_network_auth(dry_run=True, env_profile="campus")
-print(plan.to_dict())  # 只含路径与动作，不含 profile 值。
+client = PythonNetworkAuthClient("https://login.ecnu.edu.cn", acid=1)
+try:
+    result = client.check()
+    print(result.success, result.online)
+finally:
+    client.session.close()
 ```
 
-API 全部为 keyword-only 参数：`home`（ChatArch 根）、`user_home`（legacy 入口根）、`env_profile`、`host`、`ac_id`、`campus_url`、`campus_postfix`、`force`、`dry_run`。返回 `NetworkInstallResult`；平台、设置和路径冲突抛出 `NetworkInstallError`，系统 I/O 错误可能直接抛出。dry-run 也要求 native Linux x86_64；不会运行 helper。
+`login()` 和 `ensure_login()` 接收 `chatecnu.network_auth.NetworkAuthCredentials`。各操作返回 `NetworkAuthResult`。命令行的 `net autologin` 调用 Python 的 `ensure_login()`，已在线时 `skipped` 为 `True`。
 
 ## ChatEnv 接口
 

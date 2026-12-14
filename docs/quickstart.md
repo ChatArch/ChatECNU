@@ -12,38 +12,12 @@ pip install ChatECNU
 pip install "ChatECNU[captcha]"
 ```
 
-### 显式准备校园网工具
-
-`pip install` 不会改用户文件。默认 Python 后端无需安装 auth_client；下面的显式离线安装器只准备 Linux x86_64 binary 兼容后端：
-
-```bash
-ecnu net install --dry-run --json
-ecnu net install --json
-# 只更新指定 ChatEnv profile，不激活它：
-ecnu net install --profile campus --json
-# 新配置可定制认证端点；不要传账号、密码或 token：
-ecnu net install --host login.ecnu.edu.cn --ac-id 1 --campus-url "" --campus-postfix ""
-```
-
-实体默认在 `$CHATARCH_HOME/chatecnu/`（未设置时 `~/.chatarch/chatecnu/`）：`bin/auth_client`、`config/auth-setting.toml`；兼容入口为 `~/.local/bin/auth_client`、`~/.auth-setting` 薄链接。既有可用 legacy 文件会原样保留并被选用，不迁移、不覆盖；重复安装不重写。端点选项只影响新生成的设置；修改既有设置须显式 `--force`。替换前原文件/链接备份到 `chatecnu/backups/<id>/`，未知链接目标不修改；目录冲突始终失败。
-
-`--dry-run` 连目录和 ChatEnv profile 都不创建；`--json` 回读路径、来源与动作，不输出 profile 值。只通过 EnvStore 更新 `ECNU_AUTH_CLIENT` / `ECNU_AUTH_SETTING_FILE`，保留凭据和其他值。安装器不登录、不重启、不安装 daemon、无下载；Mac、Windows、Linux ARM 在写入前失败（包括 dry-run）。
-
 ## 准备 ChatEnv
 
-ChatECNU 的 ChatEnv 类型是 `ecnu`。需要交互填写账号密码时，使用 `chatenv init -t ecnu -i`。下方的 `-I` 表示非交互初始化。
+先用 `chatenv list -t ecnu` 查看已有配置。门户和校园网共用 `ECNU_USERNAME` 和 `ECNU_PASSWORD`。
 
-```bash
-chatenv list
-chatenv init -t ecnu -I
-```
-
-常用变量：
-
-```text
-ECNU_USERNAME=你的学号或账号
-ECNU_PASSWORD=你的密码
-```
+- 设置活动配置时，运行 `chatenv init -t ecnu -i`。已有非交互输入时可用 `chatenv init -t ecnu -I` 禁用提示。
+- 新建独立配置时，运行 `chatenv new -t ecnu -i`，按提示输入配置名（例如 `campus`）并核对每个字段。活动配置保持不变。
 
 完整变量见 [ChatEnv 变量](chatenv.md)。
 
@@ -75,14 +49,16 @@ ecnu home info -e campus
 
 ## 校园网最小验证
 
+安装 ChatECNU 后即可使用原生 Python 客户端。`ecnu net check --json` 仅查询当前网络状态，无需密码。`ecnu net autologin -I` 使用活动配置检查一次，仅在确认离线时登录。
+
+使用命名配置时，运行以下命令。
+
 ```bash
-ecnu net check --json
-ecnu net autologin -I
+ecnu -e campus net check --json
+ecnu net autologin -e campus -I
 ```
 
-用命名配置 `campus` 检查并按需登录时，运行 `ecnu net autologin -e campus -I`。只检查联网状态时，运行 `ecnu -e campus net check --json`。
-
-默认 `ECNU_NETWORK_BACKEND=python`：直接执行 SRun HTTP 协议，不运行 `auth_client`，不通过外部进程 argv 传密码。复用 ChatEnv 的 `ECNU_USERNAME` / `ECNU_PASSWORD` 及原生 `ECNU_NETWORK_BASE_URL` / `ECNU_NETWORK_AC_ID`；Python 仅在显式 `--setting-file` 时导入旧格式；登录/退出后重新检查实际在线状态，JSON 返回 `backend=python`。只有显式选择 `ECNU_NETWORK_BACKEND=binary` 才使用旧二进制，且登录仍需 `--allow-argv-password`；`--auth-client` / `ECNU_AUTH_CLIENT` 也仅作用于 binary。默认 Python 路径不需要 `net install`。
+需要直接登录时使用 `ecnu net login -e campus -I`。认证地址和接入控制器 ID 分别由 `ECNU_NETWORK_BASE_URL` 和 `ECNU_NETWORK_AC_ID` 设置。详见[校园网联网](ecnu.md#network-login)。
 
 ## macOS 定时自动重登
 

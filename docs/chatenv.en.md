@@ -17,9 +17,9 @@ List existing profiles with `chatenv list -t ecnu`. To create a named profile, r
 
 `ecnu -e campus home login` and `ecnu home login -e campus` select a profile for one command and leave the active profile unchanged. Named profiles use only their own fields and schema defaults. Missing credentials stay unset even if the active profile or process environment supplies them. If `campus.env` is absent, `ecnu home info -e campus` can still use a valid session for `campus`.
 
-Use `-e`, `--env`, or `--profile` after `net login`, `net autologin`, or `net install` to select a ChatEnv profile. All network commands still accept `-e` or `--env` before `net`. For `net check` and `net logout`, use only that root position. Conflicting profile names cause an error.
+All network commands accept `-e` or `--env` before `net`. You can also place `-e`, `--env`, or `--profile` after `net login` and `net autologin`. Conflicting profile names cause an error.
 
-`ecnu net install` updates only `ECNU_AUTH_CLIENT` and `ECNU_AUTH_SETTING_FILE` through EnvStore, retaining every other stored value. Without `-e`, it updates the active `envs/ECNU/.env`; with `ecnu -e campus net install`, only `envs/ECNU/campus.env` changes and the active file stays untouched. Process credentials are not backfilled. `--dry-run` performs no profile writes. The hidden `--env-file` override is not accepted by the installer.
+Without a profile name, network commands use nonempty process environment values first, followed by the active configuration and schema defaults.
 
 ## Variables
 
@@ -28,11 +28,8 @@ Use `-e`, `--env`, or `--profile` after `net login`, `net autologin`, or `net in
 | `ECNU_USERNAME` | Shared portal and network username | No |
 | `ECNU_PASSWORD` | Shared portal and network password | Yes |
 | `ECNU_BASE_URL` | Portal base URL | No |
-| `ECNU_NETWORK_BASE_URL` | Network portal base URL; default `https://login.ecnu.edu.cn` | No |
-| `ECNU_NETWORK_AC_ID` | Network AC ID; default `1` | No |
-| `ECNU_NETWORK_BACKEND` | `python` (default) or explicit `binary` compatibility | No |
-| `ECNU_AUTH_CLIENT` | Binary-backend executable override | No |
-| `ECNU_AUTH_SETTING_FILE` | Binary backend setting file; ignored by default Python | No |
+| `ECNU_NETWORK_BASE_URL` | Network authentication URL, defaults to `https://login.ecnu.edu.cn` | No |
+| `ECNU_NETWORK_AC_ID` | Network access controller ID, a positive integer that defaults to `1` | No |
 | `ECNU_VISITOR_PASSWORD1` | First default visitor password | Yes |
 | `ECNU_VISITOR_PASSWORD2` | Second default visitor password | Yes |
 | `ECNU_VISITOR_REMARK` | Default visitor remark | No |

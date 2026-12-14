@@ -1,5 +1,9 @@
 from pathlib import Path
 
+from click.testing import CliRunner
+
+from chatecnu.cli import main
+
 
 def test_mkdocs_material_renderer_and_package_metadata_contract() -> None:
     mkdocs = Path("mkdocs.yml").read_text(encoding="utf-8")
@@ -17,16 +21,9 @@ def test_mkdocs_material_renderer_and_package_metadata_contract() -> None:
 
 
 def test_public_docs_keep_live_cli_tree_contract() -> None:
-    required = [
-        "ecnu",
-        "├── --tree  # Print the registered CLI tree and exit.",
-        "├── --tree-brief  # Print the registered CLI tree without parameter signatures and exit.",
-        "├── home  # ECNU 门户。",
-        "├── net  # 校园网联网。",
-        "└── visitor  # 访客账号。",
-    ]
+    result = CliRunner().invoke(main, ["--tree"])
+    assert result.exit_code == 0
     for rel in ("README.md", "README.en.md", "docs/cli-tree.md", "docs/cli-tree.en.md"):
         text = Path(rel).read_text(encoding="utf-8")
         assert "template `hello`" not in text, rel
-        for line in required:
-            assert line in text, f"{rel} missing {line!r}"
+        assert result.output.strip() in text, rel

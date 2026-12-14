@@ -22,15 +22,8 @@ from chatstyle import (
 
 from chatecnu import __version__
 from chatecnu.config import ECNUConfig
+from chatecnu.network_auth import NetworkAuthCredentials, NetworkAuthResult, redact_text
 from chatecnu.network_http import PythonNetworkAuthClient
-from chatecnu.network_auth import (
-    DEFAULT_SETTING_FILE,
-    NetworkAuthClient,
-    NetworkAuthCredentials,
-    NetworkAuthResult,
-    redact_text,
-    resolve_auth_client_path,
-)
 from .portal import BASE_URL
 from .session_tokens import ECNU_SESSION_SERVICE, portal_session_profile
 
@@ -63,11 +56,6 @@ NETWORK_AUTH_LOGIN_SCHEMA = CommandSchema(
         CommandField("username", prompt="ECNU username", required=True),
         CommandField("password", prompt="ECNU password", required=True, sensitive=True),
     ),
-)
-
-NETWORK_AUTH_USERNAME_SCHEMA = CommandSchema(
-    name="ecnu-network-username",
-    fields=(CommandField("username", prompt="ECNU username", required=True),),
 )
 
 VISITOR_UPDATE_SCHEMA = CommandSchema(
@@ -435,88 +423,32 @@ def network_auth_group(ctx: click.Context) -> None:
         configure_ecnu(ctx)
 
 
-@network_auth_group.command(name="install")
-@profile_option
-@click.option("--host", default="login.ecnu.edu.cn", show_default=True, help="认证主机（可带 :port，不含 scheme/path）。")
-@click.option("--ac-id", default=1, show_default=True, type=click.IntRange(min=1), help="接入控制器 acid。")
-@click.option("--campus-url", default="", help="campus_url，默认空字符串。")
-@click.option("--campus-postfix", default="", help="campus_postfix，默认空字符串。")
-@click.option("--force", is_flag=True, help="备份后显式替换现有 helper/config/兼容入口。")
-@click.option("--dry-run", is_flag=True, help="只检查并输出计划，不写任何文件。")
-@click.option("--json", "json_output", is_flag=True, help="输出安全路径、来源和动作 JSON。")
-@click.pass_context
-def network_auth_install(
-    ctx: click.Context, host: str, ac_id: int, campus_url: str,
-    campus_postfix: str, force: bool, dry_run: bool, json_output: bool,
-) -> None:
-    """离线准备联网工具与设置，不登录。"""
-    from chatecnu.network_install import NetworkInstallError, install_network_auth
-
-    config = ctx.find_root().obj or {}
-    if config.get("env_file"):
-        raise click.UsageError("net install does not accept --env-file; use -e/--env for a ChatEnv profile.")
-    try:
-        result = install_network_auth(
-            env_profile=config.get("env_profile"), host=host, ac_id=ac_id,
-            campus_url=campus_url, campus_postfix=campus_postfix,
-            force=force, dry_run=dry_run,
-        )
-    except (NetworkInstallError, OSError) as exc:
-        if json_output:
-            echo_json({"success": False, "dry_run": dry_run, "error": str(exc), "actions": []})
-            raise click.exceptions.Exit(1) from exc
-        raise click.ClickException(str(exc)) from exc
-    if json_output:
-        echo_json(result.to_dict())
-    else:
-        click.echo("仅预览，未写入文件。" if dry_run else "联网工具准备完成（未登录）。")
-        click.echo(f"auth_client: {result.auth_client}\nsetting_file: {result.setting_file}\nChatEnv: {result.env_file}")
-
-
 @network_auth_group.command(name="check")
-@click.option("--auth-client", "auth_client_path", default=None, help="auth_client 路径。")
-@click.option("--setting-file", default=None, help="显式设置文件；Python默认使用ChatEnv原生网络配置。")
 @click.option("--json", "json_output", is_flag=True, help="输出 JSON。")
 @click.pass_context
 def network_auth_check(
     ctx: click.Context,
-    auth_client_path: str | None,
-    setting_file: str | None,
     json_output: bool,
 ) -> None:
     """检查在线状态。"""
 
     prefer_loaded_chatenv = network_auth_prefers_loaded_chatenv(ctx)
-    client = make_network_auth_client(
-        auth_client_path=auth_client_path,
-        setting_file=setting_file,
-        prefer_loaded_chatenv=prefer_loaded_chatenv,
-    )
+    client = make_network_auth_client(prefer_loaded_chatenv=prefer_loaded_chatenv)
     result = client.check()
     emit_network_auth_result(result, json_output=json_output)
 
 
 @network_auth_group.command(name="login")
 @profile_option
-@click.option("--auth-client", "auth_client_path", default=None, help="auth_client 路径。")
-@click.option("--setting-file", default=None, help="显式设置文件；Python默认使用ChatEnv原生网络配置。")
 @click.option("--username", default=None, help="ECNU 用户名。")
 @click.option("--password", default=None, help="ECNU 密码。")
-@click.option(
-    "--allow-argv-password",
-    is_flag=True,
-    help="仅binary兼容后端：接受密码放入argv的风险；默认Python后端无需此选项。",
-)
 @click.option("--json", "json_output", is_flag=True, help="输出 JSON。")
 @add_interactive_option
 @click.pass_context
 def network_auth_login(
     ctx: click.Context,
-    auth_client_path: str | None,
-    setting_file: str | None,
     username: str | None,
     password: str | None,
-    allow_argv_password: bool,
     json_output: bool,
     interactive: bool | None,
 ) -> None:
@@ -529,27 +461,18 @@ def network_auth_login(
         interactive=interactive,
         prefer_loaded_chatenv=prefer_loaded_chatenv,
     )
-    client = make_network_auth_client(
-        auth_client_path=auth_client_path,
-        setting_file=setting_file,
-        allow_argv_password=allow_argv_password,
-        prefer_loaded_chatenv=prefer_loaded_chatenv,
-    )
+    client = make_network_auth_client(prefer_loaded_chatenv=prefer_loaded_chatenv)
     result = client.login(credentials)
     emit_network_auth_result(result, json_output=json_output, secret_values=(credentials.password,))
 
 
 @network_auth_group.command(name="logout")
-@click.option("--auth-client", "auth_client_path", default=None, help="auth_client 路径。")
-@click.option("--setting-file", default=None, help="显式设置文件；Python默认使用ChatEnv原生网络配置。")
 @click.option("--username", default=None, help="ECNU 用户名。")
 @click.option("--json", "json_output", is_flag=True, help="输出 JSON。")
 @add_interactive_option
 @click.pass_context
 def network_auth_logout(
     ctx: click.Context,
-    auth_client_path: str | None,
-    setting_file: str | None,
     username: str | None,
     json_output: bool,
     interactive: bool | None,
@@ -562,11 +485,7 @@ def network_auth_logout(
         ECNUConfig.ECNU_USERNAME,
         prefer_loaded_chatenv=prefer_loaded_chatenv,
     )
-    client = make_network_auth_client(
-        auth_client_path=auth_client_path,
-        setting_file=setting_file,
-        prefer_loaded_chatenv=prefer_loaded_chatenv,
-    )
+    client = make_network_auth_client(prefer_loaded_chatenv=prefer_loaded_chatenv)
     result = client.logout(resolved_username) if resolved_username else client.logout_current()
     emit_network_auth_result(result, json_output=json_output)
 
@@ -580,15 +499,8 @@ def network_auth_logout(
 @click.option("--probe-url", default="https://www.baidu.com/", show_default=True, help="安装服务时的 HTTPS 联网检测地址。")
 @click.option("--dry-run", is_flag=True, help="预览服务安装或卸载，不写文件或启动任务。")
 @click.option("--service-run", is_flag=True, hidden=True, help="Execute one scheduled service check.")
-@click.option("--auth-client", "auth_client_path", default=None, help="auth_client 路径。")
-@click.option("--setting-file", default=None, help="显式设置文件；Python默认使用ChatEnv原生网络配置。")
 @click.option("--username", default=None, help="ECNU 用户名。")
 @click.option("--password", default=None, help="ECNU 密码。")
-@click.option(
-    "--allow-argv-password",
-    is_flag=True,
-    help="仅binary兼容后端：接受密码放入argv的风险；默认Python后端无需此选项。",
-)
 @click.option("--json", "json_output", is_flag=True, help="输出 JSON。")
 @add_interactive_option
 @click.pass_context
@@ -601,11 +513,8 @@ def network_auth_autologin(
     probe_url: str,
     dry_run: bool,
     service_run: bool,
-    auth_client_path: str | None,
-    setting_file: str | None,
     username: str | None,
     password: str | None,
-    allow_argv_password: bool,
     json_output: bool,
     interactive: bool | None,
 ) -> None:
@@ -622,7 +531,7 @@ def network_auth_autologin(
                for name in ("interval", "probe_url")):
             raise click.UsageError("--interval and --probe-url require --install-service.")
     if any(modes):
-        if auth_client_path or setting_file or allow_argv_password or password or username:
+        if password is not None or username is not None:
             raise click.UsageError("Service actions read ECNU_USERNAME/ECNU_PASSWORD from ChatEnv and do not accept explicit credentials.")
         config = ctx.find_root().obj or {}
         if config.get("env_file"):
@@ -632,8 +541,6 @@ def network_auth_autologin(
         try:
             if install_service:
                 watch.require_macos()
-                if username or password:
-                    raise click.UsageError("--install-service reads ECNU_USERNAME/ECNU_PASSWORD from ChatEnv; do not pass credentials.")
                 configured_username = resolve_ecnu_config_value(
                     "ECNU_USERNAME", ECNUConfig.ECNU_USERNAME,
                     prefer_loaded_chatenv=prefer_loaded_chatenv,
@@ -644,11 +551,11 @@ def network_auth_autologin(
                 )
                 if not configured_username or not configured_password:
                     raise click.UsageError("Set ECNU_USERNAME and ECNU_PASSWORD in the selected ChatEnv profile first.")
-                client = make_network_auth_client(auth_client_path=None, setting_file=None,
-                                                  prefer_loaded_chatenv=prefer_loaded_chatenv)
-                if not isinstance(client, PythonNetworkAuthClient):
-                    raise click.UsageError("Services require ECNU_NETWORK_BACKEND=python.")
-                current = client.check()
+                client = make_network_auth_client(prefer_loaded_chatenv=prefer_loaded_chatenv)
+                try:
+                    current = client.check()
+                finally:
+                    client.session.close()
                 if current.success and current.online and current.username and current.username != configured_username:
                     raise click.UsageError(
                         "The active ChatEnv ECNU_USERNAME does not match the currently authenticated account. "
@@ -659,7 +566,6 @@ def network_auth_autologin(
                     env_profile=config.get("env_profile"), interval=interval,
                     probe_url=probe_url, dry_run=dry_run,
                 )
-                client.session.close()
             elif dry_run and not uninstall_service:
                 raise click.UsageError("--dry-run requires --install-service or --uninstall-service.")
             elif uninstall_service:
@@ -694,12 +600,7 @@ def network_auth_autologin(
         interactive=interactive,
         prefer_loaded_chatenv=prefer_loaded_chatenv,
     )
-    client = make_network_auth_client(
-        auth_client_path=auth_client_path,
-        setting_file=setting_file,
-        allow_argv_password=allow_argv_password,
-        prefer_loaded_chatenv=prefer_loaded_chatenv,
-    )
+    client = make_network_auth_client(prefer_loaded_chatenv=prefer_loaded_chatenv)
     # Keep the Python API stable and report the command the caller used.
     result = replace(client.ensure_login(credentials), action=ctx.info_name)
     emit_network_auth_result(result, json_output=json_output, secret_values=(credentials.password,))
@@ -896,61 +797,21 @@ def visitor_lock(
     )
 
 
-def select_network_interface(client, interface: str | None):
-    if interface is None:
-        return client
-    from chatecnu.network_interface import bind_client
-
+def make_network_auth_client(*, prefer_loaded_chatenv: bool = False) -> PythonNetworkAuthClient:
+    base_url = resolve_ecnu_config_value(
+        "ECNU_NETWORK_BASE_URL", ECNUConfig.ECNU_NETWORK_BASE_URL,
+        prefer_loaded_chatenv=prefer_loaded_chatenv,
+    )
+    acid = resolve_ecnu_config_value(
+        "ECNU_NETWORK_AC_ID", ECNUConfig.ECNU_NETWORK_AC_ID,
+        prefer_loaded_chatenv=prefer_loaded_chatenv,
+    )
+    if not isinstance(acid, str) or not re.fullmatch(r"[0-9]+", acid):
+        raise click.ClickException("Network AC ID must be a positive integer")
     try:
-        return bind_client(client, interface)
-    except (ValueError, OSError) as exc:
-        raise click.ClickException(str(exc)) from exc
-
-
-def make_network_auth_client(
-    *,
-    auth_client_path: str | None,
-    setting_file: str | None,
-    allow_argv_password: bool = False,
-    prefer_loaded_chatenv: bool = False,
-) -> NetworkAuthClient | PythonNetworkAuthClient:
-    backend = resolve_ecnu_config_value(
-        "ECNU_NETWORK_BACKEND", ECNUConfig.ECNU_NETWORK_BACKEND,
-        prefer_loaded_chatenv=prefer_loaded_chatenv,
-    ) or "python"
-    if backend not in {"python", "binary"}:
-        raise click.UsageError("ECNU_NETWORK_BACKEND must be python or binary.")
-    if backend == "python":
-        if auth_client_path:
-            raise click.UsageError("--auth-client requires explicit ECNU_NETWORK_BACKEND=binary.")
-        try:
-            if setting_file:
-                return PythonNetworkAuthClient.from_setting_file(setting_file)
-            base_url = resolve_ecnu_config_value(
-                "ECNU_NETWORK_BASE_URL", ECNUConfig.ECNU_NETWORK_BASE_URL,
-                prefer_loaded_chatenv=prefer_loaded_chatenv,
-            )
-            acid = resolve_ecnu_config_value(
-                "ECNU_NETWORK_AC_ID", ECNUConfig.ECNU_NETWORK_AC_ID,
-                prefer_loaded_chatenv=prefer_loaded_chatenv,
-            )
-            if not isinstance(acid, str) or not re.fullmatch(r"[0-9]+", acid):
-                raise ValueError("Network AC ID must be a positive integer")
-            return PythonNetworkAuthClient(base_url, acid=int(acid))
-        except ValueError as exc:
-            raise click.ClickException(str(exc)) from None
-    resolved_setting_file = setting_file or resolve_ecnu_config_value(
-        "ECNU_AUTH_SETTING_FILE", ECNUConfig.ECNU_AUTH_SETTING_FILE,
-        prefer_loaded_chatenv=prefer_loaded_chatenv,
-    ) or DEFAULT_SETTING_FILE
-    configured_auth_client = auth_client_path or resolve_ecnu_config_value(
-        "ECNU_AUTH_CLIENT", ECNUConfig.ECNU_AUTH_CLIENT,
-        prefer_loaded_chatenv=prefer_loaded_chatenv,
-    )
-    return NetworkAuthClient(
-        auth_client_path=resolve_auth_client_path(configured_auth_client),
-        setting_file=resolved_setting_file, allow_argv_password=allow_argv_password,
-    )
+        return PythonNetworkAuthClient(base_url, acid=int(acid))
+    except ValueError as exc:
+        raise click.ClickException(str(exc)) from None
 
 
 def resolve_network_auth_credentials(
@@ -980,28 +841,6 @@ def resolve_network_auth_credentials(
         usage="Usage: ecnu net login --username USER --password PASSWORD [-i|-I]",
     )
     return NetworkAuthCredentials(username=values["username"], password=values["password"])
-
-
-def resolve_network_auth_username(
-    *,
-    username: str | None,
-    interactive: bool | None,
-    prefer_loaded_chatenv: bool = False,
-) -> str:
-    values = resolve_command_inputs(
-        schema=NETWORK_AUTH_USERNAME_SCHEMA,
-        provided={
-            "username": username
-            or resolve_ecnu_config_value(
-                "ECNU_USERNAME",
-                ECNUConfig.ECNU_USERNAME,
-                prefer_loaded_chatenv=prefer_loaded_chatenv,
-            ),
-        },
-        interactive=interactive,
-        usage="Usage: ecnu net logout --username USER [-i|-I]",
-    )
-    return values["username"]
 
 
 def network_auth_prefers_loaded_chatenv(ctx: click.Context) -> bool:
@@ -1047,9 +886,9 @@ def format_network_auth_result(result: NetworkAuthResult) -> str:
     elif result.action == "logout" and result.skipped:
         base = "Already offline; skipped."
     elif result.success:
-        base = "Login OK." if result.action == "login" or autologin else "auth_client OK."
+        base = {"check": "Check OK.", "logout": "Logout OK."}.get(result.action, "Login OK.")
     else:
-        return "auth_client failed."
+        return "Network authentication failed."
 
     details: list[str] = []
     if result.online is not None:
@@ -1437,8 +1276,7 @@ def load_chatenv(env_profile: str | None = None, env_file: str | None = None) ->
     except FileNotFoundError:
         if env_profile is None:
             raise
-        # A named token can outlive its env file. net install can also create
-        # the file. Clear every field, including values from an earlier call.
+        # A named token can outlive its env file. Clear values from earlier calls.
         ECNUConfig.load_from_profile({})
 
 

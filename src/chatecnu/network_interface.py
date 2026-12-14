@@ -170,10 +170,10 @@ def interface_session(info: dict) -> requests.Session:
 def bind_client(client, interface: str | None):
     if interface is None:
         return client
-    from chatecnu.network_http import PythonNetworkAuthClient
+    from .network_http import PythonNetworkAuthClient
 
     if not isinstance(client, PythonNetworkAuthClient):
-        raise ValueError("--interface requires the Python network backend.")
+        raise ValueError("Expected a PythonNetworkAuthClient.")
     session = interface_session(interface_info(interface))
     client.session.close()
     client.session = session

@@ -43,9 +43,12 @@ def test_adapters_do_not_change_other_sessions_pool_classes(monkeypatch):
     regular.close()
 
 
-def test_interface_binding_rejects_binary_and_unsupported_platform(monkeypatch):
-    with pytest.raises(ValueError, match="Python"):
+def test_interface_binding_rejects_invalid_client():
+    with pytest.raises(ValueError, match="PythonNetworkAuthClient"):
         network.bind_client(Mock(), "en1")
+
+
+def test_interface_info_rejects_unsupported_platform(monkeypatch):
     monkeypatch.setattr(network.platform, "system", lambda: "Linux")
     with pytest.raises(ValueError, match="macOS"):
         network.interface_info("en1")

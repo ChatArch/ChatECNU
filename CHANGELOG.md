@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 - 2026-12-15
 
 - Verify the built wheel and both CLI entry points in a clean Python 3.10 environment in CI. Document the minimum Python version and upgrade command.
 - Use the native Python SRun client for all campus network operations. Remove the bundled executable, `net install`, its Python installer API, the binary client, and TOML settings support.

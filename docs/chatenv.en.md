@@ -1,17 +1,25 @@
 # ChatEnv Variables
 
-ChatECNU registers the ChatEnv type `ecnu`. Portal access and campus-network access share the same ECNU username and password. Stable configuration is stored in `~/.chatarch/envs/ECNU/<profile>.env`; dynamic portal Web/API session state, cookies, and CSRF payloads are stored in ChatEnv's runtime token store at `~/.chatarch/tokens/ECNU/<profile>.json`.
+ChatECNU uses the ChatEnv type `ecnu` and requires `chatenv>=0.2.15,<0.3.0`. The portal and campus network share a username and password. ChatEnv stores cookies and CSRF data separately from credentials.
 
-## Common Commands
+## Profiles and sessions
 
-```bash
-chatenv list
-chatenv init -t ecnu -I
-```
+Paths are relative to `$CHATARCH_HOME`, which defaults to `~/.chatarch`.
 
-`-e/--env` selects a ChatEnv profile for the current command without switching the global active profile. Explicit profile values take precedence to avoid cross-account leakage.
+| Selection | Account configuration | Portal session |
+| --- | --- | --- |
+| Omit the profile name | `envs/ECNU/.env` | `tokens/ECNU/default.json` |
+| `-e campus` | `envs/ECNU/campus.env` | `tokens/ECNU/campus.json` |
 
-`ecnu net install` updates only `ECNU_AUTH_CLIENT` and `ECNU_AUTH_SETTING_FILE` through EnvStore, retaining every other stored value. Without `-e`, it updates the active `envs/ECNU/.env`; with `ecnu -e campus net install`, only `envs/ECNU/campus.env` changes and the active file stays untouched. Process credentials are not backfilled. `--dry-run` performs no profile writes. The hidden `--env-file` override is not accepted by the installer.
+`default` names the default session. When a separate `default.env` exists, portal commands reject `-e default` to avoid sharing that session. Omit `-e` for the active configuration and choose a distinct name such as `campus` for a separate profile.
+
+List existing profiles with `chatenv list -t ecnu`. To create a named profile, run `chatenv new -t ecnu -i` and enter the profile name and account details when prompted. Check each field because pressing Enter can retain values from the current configuration.
+
+`ecnu -e campus home login` and `ecnu home login -e campus` select a profile for one command and leave the active profile unchanged. Named profiles use only their own fields and schema defaults. Missing credentials stay unset even if the active profile or process environment supplies them. If `campus.env` is absent, `ecnu home info -e campus` can still use a valid session for `campus`.
+
+All network commands accept `-e` or `--env` before `net`. You can also place `-e`, `--env`, or `--profile` after `net login` and `net autologin`. Conflicting profile names cause an error.
+
+Without a profile name, network commands use nonempty process environment values first, followed by the active configuration and schema defaults.
 
 ## Variables
 
@@ -20,11 +28,8 @@ chatenv init -t ecnu -I
 | `ECNU_USERNAME` | Shared portal and network username | No |
 | `ECNU_PASSWORD` | Shared portal and network password | Yes |
 | `ECNU_BASE_URL` | Portal base URL | No |
-| `ECNU_NETWORK_BASE_URL` | Network portal base URL; default `https://login.ecnu.edu.cn` | No |
-| `ECNU_NETWORK_AC_ID` | Network AC ID; default `1` | No |
-| `ECNU_NETWORK_BACKEND` | `python` (default) or explicit `binary` compatibility | No |
-| `ECNU_AUTH_CLIENT` | Binary-backend executable override | No |
-| `ECNU_AUTH_SETTING_FILE` | Binary backend setting file; ignored by default Python | No |
+| `ECNU_NETWORK_BASE_URL` | Network authentication URL, defaults to `https://login.ecnu.edu.cn` | No |
+| `ECNU_NETWORK_AC_ID` | Network access controller ID, a positive integer that defaults to `1` | No |
 | `ECNU_VISITOR_PASSWORD1` | First default visitor password | Yes |
 | `ECNU_VISITOR_PASSWORD2` | Second default visitor password | Yes |
 | `ECNU_VISITOR_REMARK` | Default visitor remark | No |
@@ -32,11 +37,12 @@ chatenv init -t ecnu -I
 ## Examples
 
 ```bash
-ecnu -e default home status
-chatenv token status -s ECNU -p default
-chatenv token refresh ECNU default
-ecnu -e default net check --json
-ecnu -e default visitor default -I
+ecnu home status
+chatenv token status ECNU default
+ecnu home status -e campus
+chatenv token status ECNU campus
+ecnu -e campus net check --json
+ecnu net autologin -e campus -I
 ```
 
-`chatenv token refresh ECNU <profile>` runs one non-interactive OCR-backed auto-login using `ECNU_USERNAME` / `ECNU_PASSWORD` from the matching stable env profile, then lets ChatEnv write the runtime token-store record. It fails closed when the portal requires SMS verification or rejects all CAPTCHA candidates; use `ecnu -e <profile> home login ...` first for interactive login.
+`chatenv token refresh ECNU campus` uses the credentials in `campus.env` for non-interactive OCR login. ChatEnv saves the session on success. To refresh the default session with the active configuration, run `chatenv token refresh ECNU default`. If the portal requires SMS verification or rejects all CAPTCHA candidates, automatic refresh stops. Use `home login` for the same profile.

@@ -1,10 +1,9 @@
-"""Direct, credential-safe SRun HTTP client; never invokes auth_client."""
+"""SRun campus network authentication over HTTP."""
 from __future__ import annotations
 
 from dataclasses import replace
 import ipaddress
 import json
-from pathlib import Path
 import re
 from urllib.parse import parse_qs, urljoin, urlsplit
 
@@ -12,11 +11,6 @@ import requests
 
 from .network_auth import NetworkAuthCredentials, NetworkAuthResult
 from .network_protocol import build_auth_params
-
-try:
-    import tomllib
-except ModuleNotFoundError:  # Python 3.10
-    import tomli as tomllib
 
 CALLBACK = 'C_a_l_l_b_a_c_k'
 MAX_BODY = 1024 * 1024
@@ -41,11 +35,7 @@ def _json_body(text: str) -> dict:
 
 
 class PythonNetworkAuthClient:
-    """Python implementation sharing the existing NetworkAuthResult contract.
-
-    Settings are read only. No third-party AC discovery, binary fallback,
-    secret-bearing command display, or unsafe redirect/retry is performed.
-    """
+    """Authenticate against the selected campus endpoint without system proxies."""
 
     def __init__(self, base_url: str, *, acid: int = 1, session=None, timeout: float = 10):
         try:
@@ -67,25 +57,6 @@ class PythonNetworkAuthClient:
         self.timeout = timeout
         self.session = session if session is not None else requests.Session()
         self.session.trust_env = False
-
-    @classmethod
-    def from_setting_file(cls, setting_file: str | Path | None = None, **kwargs):
-        if not setting_file:
-            raise ValueError('Explicit network settings filename required')
-        path = Path(setting_file).expanduser()
-        if not path.exists():
-            raise ValueError('Network settings file not found')
-        try:
-            data = tomllib.loads(path.read_text(encoding='utf-8'))
-            host = data['host']
-            acid = data.get('acid', 1)
-            if isinstance(acid, str) and re.fullmatch(r'[0-9]+', acid):
-                acid = int(acid)
-            if not isinstance(host, str):
-                raise ValueError
-            return cls(host if '://' in host else 'http://' + host, acid=acid, **kwargs)
-        except (OSError, UnicodeError, ValueError, KeyError, TypeError):
-            raise ValueError('Invalid network settings') from None
 
     def _get(self, path: str, params=None, *, mutation: bool = False) -> str:
         url = self.base_url + path
@@ -135,7 +106,7 @@ class PythonNetworkAuthClient:
         return NetworkAuthResult(action=action, success=success, returncode=0 if success else 1,
                                  stdout=message if success else '', stderr='' if success else message,
                                  redacted_command='python-http ' + action, online=online,
-                                 account=username, username=username, skipped=skipped, backend='python')
+                                 account=username, username=username, skipped=skipped)
 
     def check(self) -> NetworkAuthResult:
         try:

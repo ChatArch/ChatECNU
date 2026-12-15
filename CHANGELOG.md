@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0 - 2026-12-15
+
+- Verify the built wheel and both CLI entry points in a clean Python 3.10 environment in CI. Document the minimum Python version and upgrade command.
+- Use the native Python SRun client for all campus network operations. Remove the bundled executable, `net install`, its Python installer API, the binary client, and TOML settings support.
+- Drop `--auth-client`, `--setting-file`, `--allow-argv-password`, `ECNU_NETWORK_BACKEND`, `ECNU_AUTH_CLIENT`, and `ECNU_AUTH_SETTING_FILE`. Use ChatEnv for credentials and configure custom endpoints with `ECNU_NETWORK_BASE_URL` and `ECNU_NETWORK_AC_ID`.
+- Accept `-e`, `--env`, and `--profile` after `net login` and `net autologin`. Reject conflicting profile selections. For `net check` and `net logout`, keep using `-e` or `--env` before `net`.
+- Rename `net ensure-login` to `net autologin` for both `ecnu` and `chatecnu`. The new command reports `autologin` as its JSON action. New LaunchAgents use the new name. Existing scripts and LaunchAgents can still use the hidden `ensure-login` alias.
+- Accept `-e`, `--env`, and `--profile` on `home login`, `info`, `status`, `user`, and `logout`. Keep root-level `-e` and reject conflicting selections.
+- Require `chatenv>=0.2.15,<0.3.0` for isolated named profiles. Missing credentials no longer fall back to the active profile or process environment.
+- Read portal sessions through ChatEnv without rewriting tokens on page requests. A valid named session works even without its env file. Missing or expired sessions prompt a login for the selected profile, and explicit login still reports storage failures.
+- Remove CAPTCHA guesses from login output. `home login --json` now returns an outcome summary and attempt counts without raw portal responses.
+
 ## 0.2.11 - 2026-11-27
 
 - Make automatic network recovery ChatEnv-only: reload `ECNU_USERNAME` and `ECNU_PASSWORD` from the selected ECNU profile on every run, with no account snapshot, Keychain fallback, or password prompt.

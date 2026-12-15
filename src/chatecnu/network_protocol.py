@@ -42,7 +42,7 @@ def xencode(data, key):
 
 
 def password_digest(password):
-    # This binary uses MD5(password), not HMAC-MD5(challenge, password).
+    # The campus portal expects the MD5 digest of the password.
     return '{MD5}' + hashlib.md5(password.encode('utf-8')).hexdigest()
 
 

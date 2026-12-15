@@ -14,32 +14,22 @@ The installed `chatecnu` command remains a compatibility alias. Both entry point
 
 ## Install
 
+ChatECNU requires Python 3.10 or later. Activate the target virtual environment and use its Python interpreter to install or upgrade the package.
+
 ```bash
-pip install ChatECNU
+python -m pip install --upgrade ChatECNU
+ecnu --version
 ```
 
 For CAPTCHA OCR support:
 
 ```bash
-pip install "ChatECNU[captcha]"
+python -m pip install --upgrade "ChatECNU[captcha]"
 ```
 
-### Explicit campus-network setup
+### Configure an account
 
-`pip install` does not modify user files. The default Python backend needs no auth_client installation. The following explicit offline installer prepares only the Linux x86_64 binary compatibility backend:
-
-```bash
-ecnu net install --dry-run --json
-ecnu net install --json
-# Update only this ChatEnv profile without activating it:
-ecnu -e campus net install --json
-# Customize a new endpoint configuration; never pass credentials or tokens:
-ecnu net install --host login.ecnu.edu.cn --ac-id 1 --campus-url "" --campus-postfix ""
-```
-
-Managed files default to `$CHATARCH_HOME/chatecnu/` (`~/.chatarch/chatecnu/` when unset): `bin/auth_client` and `config/auth-setting.toml`. The legacy entries `~/.local/bin/auth_client` and `~/.auth-setting` are thin symlinks. Usable existing legacy files are preserved byte-for-byte and selected as-is, never relocated; repeated installation does not rewrite files. Endpoint options affect newly generated settings only; replacing existing settings requires explicit `--force`. Replaced files/symlinks are backed up under `chatecnu/backups/<id>/`; unknown symlink targets stay untouched, and directory conflicts always fail.
-
-`--dry-run` creates no directories or ChatEnv profiles. `--json` reads back paths, sources and actions, not profile values. Only `ECNU_AUTH_CLIENT` / `ECNU_AUTH_SETTING_FILE` are updated through EnvStore; credentials and other values are preserved. No login, restart, daemon installation or download occurs. Mac, Windows and Linux ARM fail before writes, including dry-run.
+Use `chatenv init -t ecnu -i` to configure the active account. To keep another account separate, run `chatenv new -t ecnu -i` and enter the profile name and account details when prompted. The examples below use a profile called `campus`.
 
 ## Command Shape
 
@@ -53,17 +43,16 @@ ecnu
 ├── --tree-brief  # Print the registered CLI tree without parameter signatures and exit.
 ├── --env ENV-PROFILE  # ChatEnv 配置名。
 ├── home  # ECNU 门户。
-│   ├── info [--json]  # 门户首页摘要。
-│   ├── login [--username USERNAME] [--password PASSWORD] [--sms-code SMS-CODE] [--json] [--interactive]  # 登录门户。
-│   ├── logout [--json]  # 退出门户会话。
-│   ├── status [--json]  # 门户会话状态。
-│   └── user [--json]  # 门户用户信息。
+│   ├── info [--env ENV-PROFILE] [--json]  # 门户首页摘要。
+│   ├── login [--env ENV-PROFILE] [--username USERNAME] [--password PASSWORD] [--sms-code SMS-CODE] [--json] [--interactive]  # 登录门户。
+│   ├── logout [--env ENV-PROFILE] [--json]  # 退出门户会话。
+│   ├── status [--env ENV-PROFILE] [--json]  # 门户会话状态。
+│   └── user [--env ENV-PROFILE] [--json]  # 门户用户信息。
 ├── net  # 校园网联网。
-│   ├── check [--auth-client AUTH-CLIENT-PATH] [--setting-file SETTING-FILE] [--json]  # 检查在线状态。
-│   ├── ensure-login [--install-service] [--uninstall-service] [--service-status] [--interval INTERVAL] [--probe-url PROBE-URL] [--dry-run] [--auth-client AUTH-CLIENT-PATH] [--setting-file SETTING-FILE] [--username USERNAME] [--password PASSWORD] [--allow-argv-password] [--json] [--interactive]  # 离线时登录。
-│   ├── install [--host HOST] [--ac-id AC-ID] [--campus-url CAMPUS-URL] [--campus-postfix CAMPUS-POSTFIX] [--force] [--dry-run] [--json]  # 离线准备联网工具与设置，不登录。
-│   ├── login [--auth-client AUTH-CLIENT-PATH] [--setting-file SETTING-FILE] [--username USERNAME] [--password PASSWORD] [--allow-argv-password] [--json] [--interactive]  # 登录。
-│   └── logout [--auth-client AUTH-CLIENT-PATH] [--setting-file SETTING-FILE] [--username USERNAME] [--json] [--interactive]  # 退出校园网。
+│   ├── autologin [--env ENV-PROFILE] [--install-service] [--uninstall-service] [--service-status] [--interval INTERVAL] [--probe-url PROBE-URL] [--dry-run] [--username USERNAME] [--password PASSWORD] [--json] [--interactive]  # 离线时登录。
+│   ├── check [--json]  # 检查在线状态。
+│   ├── login [--env ENV-PROFILE] [--username USERNAME] [--password PASSWORD] [--json] [--interactive]  # 登录。
+│   └── logout [--username USERNAME] [--json] [--interactive]  # 退出校园网。
 └── visitor  # 访客账号。
     ├── create [--remark REMARK] [--dry-run] [--json] [--interactive]  # 创建访客账号。
     ├── default [--password1 PASSWORD1] [--password2 PASSWORD2] [--remark REMARK] [--json] [--interactive]  # 维护默认访客账号。
@@ -73,50 +62,58 @@ ecnu
     └── update [--id VISITOR-ID] [--remark REMARK] [--password PASSWORD] [--dry-run] [--json] [--interactive]  # 更新访客备注和密码。
 ```
 
-Portal commands live under `home`:
+### Portal login and queries
+
+By default, ChatEnv reads `~/.chatarch/envs/ECNU/.env`. Once your account is configured, run `ecnu home login` and check the name returned by `ecnu home info`.
+
+To use an existing named profile such as `campus`, select it on each command. The active profile stays unchanged.
 
 ```bash
-ecnu home login -i
-ecnu home info
-ecnu home status
-ecnu home user
-ecnu home logout
+ecnu home login -e campus
+ecnu home info -e campus
+ecnu home status --env campus
+ecnu home user --profile campus
+ecnu home logout -e campus
 ```
 
-Portal sessions are stored in ChatEnv's runtime token store by default: `~/.chatarch/tokens/ECNU/<profile>.json`. `ecnu home status --json` reads back only safe metadata and never prints raw cookies or CSRF values. `chatenv token refresh ECNU <profile>` can run a non-interactive OCR-backed auto-login from the matching stable env profile, then lets ChatEnv write the runtime token-store record; it fails closed when SMS verification or CAPTCHA retries are required.
+`chatecnu -e campus home login` and `chatecnu home login -e campus` are equivalent. A named profile never fills missing credentials from the active profile or the process environment.
 
-Campus-network commands live under `net`:
+`home status` only shows local session metadata. Use `home info` or `home user` to verify the session with the portal. Both queries leave `~/.chatarch/tokens/ECNU/<profile>.json` untouched. For a missing or expired session, log in again with the same profile. Login requires write access to the session file.
 
-```bash
-ecnu net check --json
-ecnu net login -I
-ecnu net logout -I
-ecnu net ensure-login -I
-```
+### Campus network access
 
-`ECNU_NETWORK_BACKEND=python` is the default: SRun HTTP runs directly, without `auth_client` or password-bearing child-process argv. It reuses ChatEnv `ECNU_USERNAME` / `ECNU_PASSWORD` and native `ECNU_NETWORK_BASE_URL` / `ECNU_NETWORK_AC_ID`; Python imports legacy settings only with explicit `--setting-file`; login/logout verify the resulting online state and JSON reports `backend=python`. Only explicit `ECNU_NETWORK_BACKEND=binary` uses the legacy binary, where login still requires `--allow-argv-password`; `--auth-client` / `ECNU_AUTH_CLIENT` apply only to binary. The default Python path does not require `net install`.
+ChatECNU connects directly to the SRun API using a native Python client. It reads `ECNU_USERNAME` and `ECNU_PASSWORD` from ChatEnv. To customize the authentication endpoint or access controller ID, set `ECNU_NETWORK_BASE_URL` and `ECNU_NETWORK_AC_ID` in the same profile.
+
+All network commands accept `-e` or `--env` before `net`. You can also place `-e`, `--env`, or `--profile` after `net login` and `net autologin`. Conflicting profile names cause an error.
+
+| Task | Command |
+| --- | --- |
+| Check online status | `ecnu -e campus net check --json` |
+| Log in | `ecnu net login -e campus -I` |
+| Log in only if offline | `ecnu net autologin -e campus -I` |
+| Log out | `ecnu -e campus net logout -I` |
 
 Do not print or commit passwords, cookies, SMS codes, or session values.
 
 ## Scheduled automatic login on macOS
 
-Automatic recovery is part of the existing `ecnu net ensure-login` command (`chatecnu net ensure-login` is the compatibility entrypoint); no extra CLI is installed.
+`chatecnu net autologin` and `ecnu net autologin` both check once and skip login if you are already online. For scheduled checks, use `--install-service` to install a LaunchAgent for the current user.
 
 ```bash
 # Preview without writing files or starting a job
-ecnu net ensure-login --install-service --interval 60 --dry-run --json
+ecnu net autologin --install-service --interval 60 --dry-run --json
 # Install and start the current user's LaunchAgent
-ecnu net ensure-login --install-service --interval 60
+ecnu net autologin --install-service --interval 60
 # Inspect the service and latest check
-ecnu net ensure-login --service-status --json
+ecnu net autologin --service-status --json
 # Stop and remove the job, retaining ChatEnv configuration
-ecnu net ensure-login --uninstall-service
+ecnu net autologin --uninstall-service
 ```
 
 The service follows the current macOS system route. Whichever interface macOS selects is used for checks, login, and recovery; the CLI does not store or select an interface. `--probe-url` defaults to `https://www.baidu.com/` and uses HTTPS reachability rather than ICMP ping.
 
-It runs every `--interval` seconds (default 60) by invoking the installed package through `python -m chatecnu net ensure-login`. Login requires two consecutive failed probes and an explicit offline portal response. Unknown status, an authenticated network outage, and missing ChatEnv credentials do not cause blind logins. Attempts have a five-minute cooldown and a lock prevents concurrent checks.
+It runs every `--interval` seconds (default 60) by invoking the installed package through `python -m chatecnu net autologin`. Login requires two consecutive failed probes and an explicit offline portal response. Unknown status, an authenticated network outage, and missing ChatEnv credentials do not cause blind logins. Attempts have a five-minute cooldown and a lock prevents concurrent checks.
 
-Credentials always come from the selected ChatEnv ECNU profile's `ECNU_USERNAME` / `ECNU_PASSWORD`, or the active profile when `-e` is omitted. The service stores no account, password,; each background check reloads ChatEnv. Configure the ECNU profile with `chatenv` before installing the service; no account or password is entered into `ensure-login`.
+Configure ECNU with `chatenv` before installing the service. Each check reloads `ECNU_USERNAME` and `ECNU_PASSWORD` from the selected ChatEnv profile. If you omit `-e`, the service uses the active profile. The service stores neither the account nor the password.
 
 Configuration and state live in `$CHATARCH_HOME/chatecnu/wifi-autologin/` and the job in `~/Library/LaunchAgents/com.chatarch.ecnu.wifi-autologin.plist`. Reinstallation backs up old configuration and removes stale account snapshots. This is a per-user Mac service, inactive during shutdown, sleep, or user logout.

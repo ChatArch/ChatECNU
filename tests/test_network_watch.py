@@ -8,11 +8,14 @@ import subprocess
 from types import SimpleNamespace
 from unittest.mock import Mock
 
+from chatenv import EnvStore, get_paths
 from click.testing import CliRunner
 import pytest
 
 from chatecnu import network_watch as watch
 from chatecnu.cli import main
+from chatecnu.config import ECNUConfig
+from chatecnu.network_http import PythonNetworkAuthClient
 from chatecnu.network_auth import NetworkAuthCredentials
 
 
@@ -53,13 +56,37 @@ def test_dry_run_is_write_free(setup, tmp_path):
 def test_service_uses_package_and_named_profile(setup):
     result = install(env_profile="rex")
     job = plistlib.loads(Path(result["plist"]).read_bytes())
-    assert job["ProgramArguments"][1:] == ["-m", "chatecnu", "-e", "rex", "net", "ensure-login", "--service-run", "--json", "-I"]
+    assert job["ProgramArguments"][1:] == ["-m", "chatecnu", "-e", "rex", "net", "autologin", "--service-run", "--json", "-I"]
     assert job["StartInterval"] == 60 and job["RunAtLoad"]
     assert "password" not in json.dumps(job).lower()
     config = watch.load_json(watch.paths()["config"])
     assert set(config) == {"ac_id", "base_url", "check_interval_seconds", "env_profile", "probe_url", "request_timeout", "required_failed_checks", "retry_cooldown_seconds"}
     assert not (watch.paths()["root"] / "agent.py").exists()
     assert ("bootstrap", f"gui/{os.getuid()}", result["plist"]) in setup[2]
+
+
+@pytest.mark.parametrize("command", ["autologin", "ensure-login"])
+def test_current_and_legacy_jobs_run_the_same_service_check(setup, monkeypatch, command):
+    run = Mock(return_value={"success": True, "status": "online"})
+    monkeypatch.setattr(watch, "run_service", run)
+    result = CliRunner().invoke(main, ["-e", "rex", "net", command, "--service-run", "--json", "-I"])
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.output)["status"] == "online"
+    run.assert_called_once()
+
+
+def test_service_install_uses_command_profile_for_scheduled_runs(setup, monkeypatch):
+    store = EnvStore(get_paths().envs_dir)
+    store.save_profile(ECNUConfig, "campus", {"ECNU_USERNAME": "fixture", "ECNU_PASSWORD": "test-only"})
+    monkeypatch.setattr(PythonNetworkAuthClient, "check", setup[1].check)
+    result = CliRunner().invoke(main, [
+        "-e", "campus.env", "net", "autologin", "--install-service", "-e", "campus", "--json",
+    ])
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.output)["chat_env_profile"] == "campus"
+    job = plistlib.loads(watch.paths()["plist"].read_bytes())
+    assert job["ProgramArguments"][3:7] == ["-e", "campus", "net", "autologin"]
+    assert "test-only" not in result.output and "test-only" not in str(job)
 
 
 def test_old_standalone_job_is_backed_up_and_migrated(setup):
@@ -125,26 +152,26 @@ def test_service_requires_https_urls_without_embedded_credentials(setup, url):
 def test_unsupported_platform_fails_before_writes(tmp_path, monkeypatch, system):
     monkeypatch.setenv("CHATARCH_HOME", str(tmp_path / "missing"))
     monkeypatch.setattr(watch.platform, "system", lambda: system)
-    result = CliRunner().invoke(main, ["net", "ensure-login", "--install-service", "--json"])
+    result = CliRunner().invoke(main, ["net", "autologin", "--install-service", "--json"])
     assert result.exit_code == 1 and "macOS" in json.loads(result.output)["error"]
     assert list(tmp_path.iterdir()) == []
 
 
 def test_service_actions_are_mutually_exclusive():
-    result = CliRunner().invoke(main, ["net", "ensure-login", "--install-service", "--service-status"])
+    result = CliRunner().invoke(main, ["net", "autologin", "--install-service", "--service-status"])
     assert result.exit_code == 2 and "one service action" in result.output
 
 
 def test_install_no_longer_requires_interface_or_credentials(monkeypatch, tmp_path):
     monkeypatch.setenv("CHATARCH_HOME", str(tmp_path / "chatarch"))
     monkeypatch.setattr(watch.platform, "system", lambda: "Linux")
-    result = CliRunner().invoke(main, ["net", "ensure-login", "--install-service", "--dry-run", "--json"])
+    result = CliRunner().invoke(main, ["net", "autologin", "--install-service", "--dry-run", "--json"])
     assert result.exit_code == 1
     assert "macOS" in json.loads(result.output)["error"]
 
 
 def test_service_cannot_accept_explicit_credentials():
-    result = CliRunner().invoke(main, ["net", "ensure-login", "--install-service", "--username", "SECRET_CANARY", "--password", "SECRET_PASSWORD"])
+    result = CliRunner().invoke(main, ["net", "autologin", "--install-service", "--username", "SECRET_CANARY", "--password", "SECRET_PASSWORD"])
     assert result.exit_code == 2
     assert "SECRET_CANARY" not in result.output and "SECRET_PASSWORD" not in result.output
 

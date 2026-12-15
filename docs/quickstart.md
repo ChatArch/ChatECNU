@@ -2,14 +2,18 @@
 
 ## 安装
 
+需要 Python 3.10 或更高版本。先激活目标虚拟环境，再用同一个解释器安装或升级并核对安装位置。
+
 ```bash
-pip install ChatECNU
+python --version
+python -m pip install --upgrade ChatECNU
+python -m pip show ChatECNU
 ```
 
 需要验证码识别时安装：
 
 ```bash
-pip install "ChatECNU[captcha]"
+python -m pip install --upgrade "ChatECNU[captcha]"
 ```
 
 ## 准备 ChatEnv

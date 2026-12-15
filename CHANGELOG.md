@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Verify the built wheel and both CLI entry points in a clean Python 3.10 environment in CI. Document the minimum Python version and upgrade command.
 - Use the native Python SRun client for all campus network operations. Remove the bundled executable, `net install`, its Python installer API, the binary client, and TOML settings support.
 - Drop `--auth-client`, `--setting-file`, `--allow-argv-password`, `ECNU_NETWORK_BACKEND`, `ECNU_AUTH_CLIENT`, and `ECNU_AUTH_SETTING_FILE`. Use ChatEnv for credentials and configure custom endpoints with `ECNU_NETWORK_BASE_URL` and `ECNU_NETWORK_AC_ID`.
 - Accept `-e`, `--env`, and `--profile` after `net login` and `net autologin`. Reject conflicting profile selections. For `net check` and `net logout`, keep using `-e` or `--env` before `net`.

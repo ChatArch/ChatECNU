@@ -14,14 +14,17 @@ ChatECNU 是 ECNU 门户与校园网联网工具包。安装包名仍是 `ChatEC
 
 ## 安装
 
+需要 Python 3.10 或更高版本。激活目标虚拟环境后，使用该环境的 Python 安装或升级。
+
 ```bash
-pip install ChatECNU
+python -m pip install --upgrade ChatECNU
+ecnu --version
 ```
 
 如需验证码识别能力：
 
 ```bash
-pip install "ChatECNU[captcha]"
+python -m pip install --upgrade "ChatECNU[captcha]"
 ```
 
 ### 配置账号

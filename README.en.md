@@ -14,14 +14,17 @@ The installed `chatecnu` command remains a compatibility alias. Both entry point
 
 ## Install
 
+ChatECNU requires Python 3.10 or later. Activate the target virtual environment and use its Python interpreter to install or upgrade the package.
+
 ```bash
-pip install ChatECNU
+python -m pip install --upgrade ChatECNU
+ecnu --version
 ```
 
 For CAPTCHA OCR support:
 
 ```bash
-pip install "ChatECNU[captcha]"
+python -m pip install --upgrade "ChatECNU[captcha]"
 ```
 
 ### Configure an account

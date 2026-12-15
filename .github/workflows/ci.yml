@@ -34,4 +34,17 @@ jobs:
       - run: ecnu --tree-brief
       - run: python -m build
       - run: python -m twine check dist/*
+      - name: Install the wheel on the minimum supported Python
+        if: matrix.python-version == '3.10'
+        run: |
+          python -m venv "$RUNNER_TEMP/installed"
+          bin="$RUNNER_TEMP/installed/bin"
+          "$bin/python" -m pip install dist/*.whl
+          "$bin/python" -m pip check
+          cd "$RUNNER_TEMP"
+          "$bin/ecnu" --tree > ecnu.txt
+          "$bin/chatecnu" --tree > chatecnu.txt
+          diff -u ecnu.txt chatecnu.txt
+          "$bin/ecnu" net autologin --help
+          "$bin/chatecnu" home login --help
       - run: mkdocs build --strict
